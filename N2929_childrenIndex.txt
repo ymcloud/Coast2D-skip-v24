@@ -1,0 +1,5 @@
+11041;TouchUIMain
+11045;DefaultUIMain
+13125;LoadingUIMain
+15829;Sounds
+18000;CoastHUD

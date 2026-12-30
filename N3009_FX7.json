@@ -1,0 +1,176 @@
+{
+  "ClassID": 145,
+  "ClassType": "UIImage",
+  "NodeId": "18394",
+  "attribute": [],
+  "flags": 0,
+  "realNodeName": "FX7",
+  "reflex": [
+    {
+      "Name": "FX7"
+    },
+    {
+      "Tag": 0
+    },
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Visible": false
+    },
+    {
+      "RenderIndex": 1
+    },
+    {
+      "Locked": false
+    },
+    {
+      "Size": [
+        68,
+        68
+      ]
+    },
+    {
+      "Scale": [
+        1,
+        1
+      ]
+    },
+    {
+      "Rotation": 0
+    },
+    {
+      "Pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "IsKeepPosWhenPivotChange": false
+    },
+    {
+      "IsNotifyEventStop": false
+    },
+    {
+      "LineColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "FillColor": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "LineSize": 0
+    },
+    {
+      "ClickPass": true
+    },
+    {
+      "LayoutHRelation": 1
+    },
+    {
+      "LayoutVRelation": 1
+    },
+    {
+      "LayoutSizeRelation": 0
+    },
+    {
+      "HRelationLength": 0
+    },
+    {
+      "VRelationLength": 0
+    },
+    {
+      "WidthRelationLength": 10000000
+    },
+    {
+      "HeightRelationLength": 10000000
+    },
+    {
+      "Active": true
+    },
+    {
+      "Grayed": false
+    },
+    {
+      "IsTouchEventBlocked": false
+    },
+    {
+      "Icon": "sandboxId://Battle/FX/Lisa_7.png"
+    },
+    {
+      "FillMethod": 0
+    },
+    {
+      "FillOrigin": 0
+    },
+    {
+      "FillClockwise": false
+    },
+    {
+      "FillAmount": 1
+    },
+    {
+      "IsAutoSize": false
+    },
+    {
+      "Alpha": 1
+    },
+    {
+      "ScaleType": 0
+    },
+    {
+      "Scale9Grid": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "AutoTranslator": false
+    },
+    {
+      "MaskUI": {
+        "__reflextype": "SandboxNode_Ref",
+        "_nodetype": "invalid",
+        "sceneobjid": 0
+      }
+    },
+    {
+      "BlurFilter": false
+    },
+    {
+      "BlurSigma": 3
+    },
+    {
+      "UIMaskMode": false
+    }
+  ]
+}

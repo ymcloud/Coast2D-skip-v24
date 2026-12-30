@@ -1,0 +1,5 @@
+18659;Card
+18660;Portrait
+18662;Leader
+18663;Rank
+18664;Story

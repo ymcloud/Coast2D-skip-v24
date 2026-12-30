@@ -1,0 +1,4 @@
+11010;PlayerActorTemplate
+16;StarterCharacterScripts
+15;StarterPlayerScripts
+16140;PlayerActorTemplate2D

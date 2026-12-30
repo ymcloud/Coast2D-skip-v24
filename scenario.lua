@@ -1,0 +1,1865 @@
+-- 只模拟本工程用到的 Studio 接口。找不到节点就失败。
+local methods={}
+function methods:FindFirstChild(k) return self[k] end
+function methods:WaitForChild(k) return assert(self[k],"Missing node: "..k) end
+local function node(kind,visible)
+  local obj=setmetatable({Visible=visible},{__index=methods})
+  if kind=="UIButton" then
+    for _,event in ipairs({"TouchBegin","TouchMove","TouchEnd"}) do
+      obj[event]={Connect=function(self,fn) self.fire=fn end}
+    end
+    obj.Click={Connect=function(self,fn) self.fire=fn end}
+  end
+  return obj
+end
+SandboxNode={new=function(kind,parent)
+  if kind=="Sound" then
+    assert(parent and parent.audio)
+    local v={starts=0}
+    function v:PlaySound()
+        assert(not self.destroyed and self.SoundPath:match("%.ogg$") and self.Volume>0 and self.Volume<=1)
+        if not self.held then self.starts=self.starts+1 end
+        self.on,self.held=true,false
+    end
+    function v:PauseSound() self.held,self.on=true,false end
+    function v:StopSound() self.held,self.on=false,false end
+    function v:Destroy() self.destroyed=true end
+    return v
+  end
+  if kind=="AssetObject" then return {} end
+  assert(kind=="UIImage" or kind=="UIPanel" or kind=="UITextLabel" or kind=="UIButton",kind)
+  local obj=node(kind,true)
+  return setmetatable(obj,{__index=methods,__newindex=function(t,key,value)
+    if key=="Name" then
+      assert(not parent[value],"Duplicate image "..value)
+      parent[value]=t
+    end
+    rawset(t,key,value)
+  end})
+end}
+local root=node("PlayerGui",true)
+local run={RenderStepped={Connect=function(self,fn) self.frame=fn end}}
+local core={HideCoreUi=function(self,mode) self.hidden=mode end,ExitGame=function(self) self.exit=true end}
+local player=node("Player",true)
+player.PlayerGui=root
+player.UserId,player.Nickname=42,"晨风"
+function core:GetHeadNode(id)
+  assert(id=="42")
+  self.portrait=node("Head",true)
+  return self.portrait
+end
+local services={WorkSpace={audio=true},Players={LocalPlayer=player},RunService=run,CoreUI=core}
+game={GetService=function(self,name) return assert(services[name],name) end}
+Vector2={new=function(x,y) return {x=x,y=y} end}
+Enum={CoreUiComponent={All=1}}
+local requests,cache,callbacks={}, {}, {}
+local holdAsset,failAsset,unsupported
+local contentMock={failBoot=sampleLevel==1,homeCalls=0}
+function contentMock:GetAssetFetchStatus(path)
+    if unsupported then error("No fetch status for local PNG") end
+    return cache[path] or 0
+end
+function contentMock:PreloadAsync(callback,asset)
+    if asset.AssetResType==3 then
+        local path=asset.AssetId
+        assert(path:match("^sandboxId://Battle/Audio/%w+_%w+%.ogg$"))
+        cache[path]=1
+        callback(path,1)
+        return
+    end
+    assert(asset.AssetResType==5)
+    local path=asset.AssetId
+    if path=="sandboxId://Coast.png" or path:find("sandboxId://Story/",1,true)==1 then
+        self.homeCalls=self.homeCalls+1
+        local blocked=self.failBoot and path:find("AnemoSails.png",1,true)
+        cache[path]=blocked and 2 or 1
+        callback(path,cache[path])
+        return
+    end
+    assert(type(path)=="string" and path:find("sandboxId://Battle/",1,true)==1,path)
+    requests[path]=(requests[path] or 0)+1
+    if unsupported then error("No native preload") end
+    if path==holdAsset then
+      callbacks[#callbacks+1]=callback
+      cache[path]=3
+    elseif path==failAsset then
+      cache[path]=2
+      callback(path,2)
+    else
+      cache[path]=1
+      callback(path,1)
+    end
+end
+services.ContentService=contentMock
+Enum.AssetFetchStatus={Success=1,Failed=2,Loading=3,TimeOut=4}
+Enum.AssetResType={Texture=5,Audio=3}
+Enum.TextHAlignment={Left=0,Center=1,Right=2}
+Enum.TextVAlignment={Center=1}
+Enum.AutoSizeType={SHRINK=3}
+ColorQuad={new=function(r,g,b,a) return {r,g,b,a} end}
+local journal={}
+-- 两次测试固定使用相同的随机序列，实机仍正常随机。
+local randomState
+math.random=function()
+  randomState=(randomState*16807.0)%2147483647
+  return randomState/2147483647
+end
+print=function(s) journal[#journal+1]=s end
+-- NODES
+local testControls={}
+local testLineup,testReserveSkills,testTroopAttack,testGate,drainLoad
+local actors,defaultEnemies,testMirrors,testPets,testStory
+do
+-- GAME
+-- Offline controls for exercising pause, VFX and level changes without shipping battle buttons.
+function testControls.toggleEffects()
+    if loading then return end
+    local carry=remainder
+    if combat.queue then remainder=0 end
+    effectsEnabled=not effectsEnabled
+    for _,a in ipairs(party) do
+        if a.pose and a.hp>0 and (not combat.queue or combat.queue[1]~=a) then layers(a,a.drawX,a.drawY) end
+    end
+    renderCombat()
+    remainder=carry
+    if combat.queue then combat.showFrame() end
+end
+function testControls.inspect()
+    if not active then return end
+    if story.saved then return end
+    showLevel(level)
+    combat.sound.pause(true)
+    shade.Visible=true
+    sheet.Visible=true
+end
+function testControls.togglePause()
+    if not active then return end
+    paused=not paused
+    combat.sound.pause(paused or sheet.Visible)
+    print("[Battle] pause "..tostring(paused).." "..tick)
+end
+testControls.home=home
+function testControls.finalState()
+    assert(not active and result.Visible and shade.Visible and not combat.skip.Visible and not speed.Visible)
+    assert(not combat.queue and not combat.skipping and not combat.sound.voice and #combat.sound.playing==0)
+    for _,t in pairs(shots) do assert(not t.shown) end
+    for _,pool in pairs(bursts) do for _,t in ipairs(pool) do assert(not t.shown and not t.start) end end
+    local values={tick,randomState,clock.Title,result.Verdict.Title,result.Summary.Title}
+    for _,v in ipairs(party) do
+        local alive=v.hp>0
+        assert(v.body.Visible==alive and v.shadow.Visible==alive and v.stat.Visible==alive)
+        assert(not v.cut.title.Visible and not v.cut.face.shown and (not alive or v.pose.shown and not v.basic.body.shown))
+        if alive then
+            assert(v.life.Size.x==math.max(1,math.floor(112*(v.hp/v.max))))
+            assert(v.width==math.floor(112*v.energy/v.cost) and v.mana.Visible==(v.width>0))
+            assert(v.width==0 or v.mana.Size.x==v.width)
+            assert(v.body.Position.x==round(v.drawX) and v.body.Position.y==round(v.drawY))
+            assert(v.stat.Position.x==v.barX and v.stat.Position.y==v.barY)
+        end
+        values[#values+1]=table.concat({v.hp,v.energy,v.shield,v.guard,v.armorUntil,v.shredUntil,v.progress,
+            v.drawX,v.drawY,v.motion and v.motion.kind or "-",alive and v.barY or 0,alive and v.pose.index or 0},"/")
+    end
+    return table.concat(values,"|")
+end
+function testControls.inCast() return combat.queue and combat.queue[1].cut.title.Visible end
+
+do
+    local job=story.deck.boot
+    assert(job and job.root.Visible and not entry.Visible and not profile.Visible and not hud.Exit.Visible)
+    if contentMock.failBoot then
+        for i=1,160 do run.RenderStepped.frame(.033) end
+        assert(job.failed and job.retry.Visible and job.done==#uiAssets-1 and job.shown<1 and not entry.Visible)
+        hud.Viewport.Size=Vector2.new(360,800)
+        run.RenderStepped.frame(.033)
+        assert(job.root.Size.x==360 and job.root.Rail.Size.x<360 and job.root.Progress.Position.y<800)
+        hud.Viewport.Size=Vector2.new(1280,720)
+        contentMock.failBoot=false
+        job.retry.Click.fire()
+    end
+    for i=1,100 do
+        if not story.deck.boot then break end
+        local previous=job.shown
+        run.RenderStepped.frame(.033)
+        assert(job.shown>=previous and job.shown<=job.done/#uiAssets)
+        if story.deck.boot then assert(not entry.Visible and not profile.Visible and job.root.Visible) end
+    end
+    assert(not story.deck.boot and not job.root.Visible and job.shown==1 and entry.Visible and profile.Visible and hud.Exit.Visible)
+    local n=0
+    for path,count in pairs(requests) do
+        assert(path:find("_1.png",1,true) and count==1 and cache[path]==1,path)
+        n=n+1
+    end
+    assert(n==26 and contentMock.homeCalls==#uiAssets-26+(sampleLevel==1 and 2 or 0))
+    for i=1,7 do
+        for _,layer in ipairs({"Body","Weapon"}) do assert(cache["sandboxId://Battle/Troops/U"..i..layer.."_1.png"]==1) end
+    end
+    assert(cache["sandboxId://Battle/Troops/U7FX_1.png"]==1)
+    for _,key in ipairs({"Kaeya","Lisa","Amber","Barbara"}) do
+        for _,dir in ipairs({"Idle","Prop","FX"}) do
+            if key~="Barbara" or dir~="Prop" then assert(cache["sandboxId://Battle/"..dir.."/"..key.."_1.png"]==1) end
+        end
+    end
+    requests={}
+end
+do
+    local g=story.gallery
+    assert(g.link.Visible and g.link.Position.y==316 and not g.root.Visible)
+    local page=g.root.Page
+    local function checkGallery()
+        local details=page.Info.Details
+        assert(g.root.Visible and not entry.Visible and not profile.Visible and not hud.Exit.Visible)
+        assert(page.Top.Count.Title=="已获取  4 / 11" and #g.rows==11)
+        assert(g.idle.bound==1 and g.idle.pose[1].Visible and not page.Info.Status.Visible and page.Stage.Visible)
+        for _,v in ipairs(g.slots) do if v.q.Visible then
+            assert(v.frame.Icon=="sandboxId://Story/Gallery/Tier"..v.row.s[3]..".png" and not v.frame.Grayed)
+        end end
+        assert(g.current.s==heroes[1] and details.Visible and details.Skill.Title==heroes[1][4])
+        assert(details.Value1.Title==tostring(attributes(heroes[1],1).max))
+        assert(page.Stage.Pose.Icon=="sandboxId://Battle/Idle/Kaeya_1.png" and page.Stage.Gear.Visible)
+        local function drag(x,y,x2)
+            local q=page.Swipe
+            q.TouchBegin.fire(q,0,{x=x,y=y})
+            q.TouchMove.fire(q,0,{x=x2,y=y})
+            q.TouchEnd.fire(q,0,{x=x2,y=y})
+            for n=1,22 do run.RenderStepped.frame(.033) end
+        end
+        drag(400,302,139)
+        assert(g.current.s==heroes[2] and details.Skill.Title=="箭雨" and not page.Info.Status.Visible)
+        drag(640,630,503)
+        assert(g.current.s==heroes[3])
+        drag(777,630,777)
+        assert(g.current.s==heroes[4] and not page.Stage.Gear.Visible)
+        drag(777,630,777)
+        assert(g.current.s==soldiers[1] and not details.Visible and page.Info.Locked.Visible)
+        assert(not page.Stage.Pose.Visible and page.Stage.Pose.Icon=="" and page.Stage.Mount.Visible)
+        assert(details.Skill.Title=="" and details.Cost.Title=="" and details.Value1.Title=="")
+        assert(not g.idle.row and details.ElementName.Title=="" and details.ElementIcon.Icon=="")
+        for i=1,8 do
+            page.Sort.Stats.Click.fire()
+            assert(page.Options.Visible and page.CloseOptions.Visible)
+            page.Options["Attr"..i].Click.fire()
+            assert(g.mode=="stat" and g.attr==i and not page.Options.Visible and g.down)
+            local key=({"max","atk","def","speed","crit","critDmg","charge","dodge"})[i]
+            for pass=1,2 do
+                for j=2,4 do
+                    local a,b=g.rows[j-1].stats[key],g.rows[j].stats[key]
+                    assert(g.down and a>=b or not g.down and a<=b)
+                end
+                for j=5,11 do assert(not g.rows[j].stats) end
+                page.Sort.Order.Click.fire()
+            end
+        end
+        page.Sort.Role.Click.fire()
+        assert(g.rows[1].s[2]=="护卫" and not details.Visible)
+        page.Sort.Acquired.Click.fire()
+        assert(g.rows[1].owned and not g.rows[11].owned)
+        page.Sort.Rarity.Click.fire()
+        assert(g.rows[1].s[3]=="SR")
+        drag(168,307,487)
+        assert(g.current.s==soldiers[7] and not details.Visible)
+        for _,sz in ipairs({{360,800},{980,322},{1024,768},{720,720},{1280,720}}) do
+            hud.Viewport.Size=Vector2.new(sz[1],sz[2])
+            run.RenderStepped.frame(.033)
+            assert(g.left>=-.01 and g.top>=-.01 and g.root.Size.x==sz[1])
+            assert(page.Info.Position.x-337>=0 and page.Info.Position.x+337<=g.width)
+            assert(page.Info.Position.y+237<g.railY and page.Info.Position.y>237)
+            assert(page.Sort.Position.x+340<=g.width and page.Rail.Position.y+156<=g.height)
+        end
+        g.root.Back.Click.fire()
+        assert(g.link.Visible and entry.Visible and profile.Visible and hud.Exit.Visible and not g.root.Visible)
+        guild.members.owned.U7=true
+        g.link.Open.Click.fire()
+        assert(g.current.s==soldiers[7] and details.Visible and details.Skill.Title=="霜甲压制")
+        assert(page.Stage.Gear.Visible and page.Stage.Aura.Visible)
+        guild.members.owned.U7=nil
+        g.root.Back.Click.fire()
+        g.link.Open.Click.fire()
+        assert(not details.Visible and not page.Stage.Aura.Visible and details.Skill.Title=="")
+        g.root.Back.Click.fire()
+    end
+    g.link.Open.Click.fire()
+    checkGallery()
+    -- 全图鉴只在本地测试临时解锁。检查独立时钟、分层同步、属性等级及返回清理。
+    local function testGalleryIdle()
+        local details=page.Info.Details
+        local saved=guild.members.combatLevel
+        guild.members.combatLevel=100000
+        for i=1,7 do guild.members.owned["U"..i]=true end
+        local names={"冰","火","雷","水","风","岩","雷","草","水","火","冰"}
+        local files={"Cryo","Pyro","Electro","Hydro","Anemo","Geo","Electro","Dendro","Hydro","Pyro","Cryo"}
+        local t=g.idle
+        local function check(track,f)
+            local count=0
+            for n,q in ipairs(track) do
+                if q.Visible then
+                    assert(n==f and q.Icon:find("_"..f..".png",1,true))
+                    count=count+1
+                end
+            end
+            assert(count==(f and 1 or 0))
+        end
+        local before=tick
+        for j=1,11 do
+            g.current=nil
+            g.mode,g.down="rank",true
+            g.link.Open.Click.fire()
+            g.pick=j
+            g.offset=j
+            g.w=nil
+            g.update(0)
+            if g.reveal then assert(not page.Stage.Visible and not t.row) g.update(0) end
+            local r=g.current
+            assert(r.serial==j and r.owned and t.row==r)
+            assert(r.s.element==names[j] and details.ElementName.Title==names[j].."元素")
+            assert(details.ElementIcon.Icon=="sandboxId://Story/Gallery/"..files[j]..".png")
+            assert(details.Profession.Title==r.s[2] and not r.level)
+            assert(details.Value1.Title==tostring(attributes(r.s,1).max))
+            local seen={}
+            for f=1,49 do
+                local k=(f-1)%48+1
+                check(t.pose,k)
+                check(t.gear,j~=4 and k or nil)
+                local a=t.fxPath and 1+math.floor((f-1)*t.fxRate/24+.000001)%24
+                check(t.aura,a)
+                if a then seen[a]=true end
+                run.RenderStepped.frame(1/24)
+            end
+            if t.fxPath then for i=1,24 do assert(seen[i]) end end
+            if j==1 then
+                local path=t.gear[3].Icon
+                cache[path]=3
+                run.RenderStepped.frame(1/24)
+                check(t.pose,2) check(t.gear,2)
+                cache[path]=nil
+                run.RenderStepped.frame(0)
+                check(t.pose,3) check(t.gear,3)
+            end
+            g.root.Back.Click.fire()
+            assert(not t.row and tick==before)
+            for _,track in ipairs({t.pose,t.gear,t.aura}) do
+                for _,q in ipairs(track) do assert(not q.Visible and q.Icon=="") end
+            end
+        end
+        for i=1,7 do guild.members.owned["U"..i]=nil end
+        guild.members.combatLevel=saved
+        g.current=nil
+    end
+    testGalleryIdle()
+    assert(not next(requests))
+end
+-- Isolate the cold battle loader after checking the main cache.
+for path in pairs(cache) do if path:find("sandboxId://Battle/",1,true)==1 then cache[path]=nil end end
+actors=party
+actors.getTick=function() return tick end
+assert(#party==8 and #heroes==4 and #soldiers==7)
+for side,pet in pairs({[1]=field.PetLeft,[-1]=field.PetRight}) do
+    assert(pet.Scale.x==side and pet.Scale.y==1 and not pet.Visible)
+    assert(pet.Position.x==640-side*formation[5][1] and pet.Position.y==formation[5][2])
+    assert(pet.Position.x>=pet.Size.x/2 and pet.Position.x<=1280-pet.Size.x/2)
+    for _,a in ipairs(party) do
+        assert(math.abs(pet.Position.x-a.x)>=pet.Size.x/2+84,"Pet overlaps a fighter or its bars")
+    end
+end
+defaultEnemies=enemyLineup
+local function finishLoading()
+  for i=1,240 do
+    if not loading then return end
+    assert(not active and loadUI.root.Visible and not loading.failed)
+    assert(#loading.pending<=16)
+    if loading.frame then
+        assert(field.Visible and duel.Sea.RenderIndex==250 and not active)
+        assert(loading.done==#loading.list and party[1].body.Visible==not party[1].empty)
+    end
+    run.RenderStepped.frame(1/60)
+  end
+  error("Loading did not finish")
+end
+drainLoad=finishLoading
+local function enterTest()
+   requestLoad(false)
+   finishLoading()
+end
+-- Change the same live tree repeatedly. Verify transitions and hit areas, not
+-- just the initial size, including both sides of the compact layout cutoffs.
+local resolutions={
+    {1707,720},{1280,778},{2128,720},{1280,1713},{1280,913},{1568,720},
+    {1920,1080},{1920,819},{2520,1080},{3840,2160},{3440,1440},{2560,720},
+    {1164,400},{1164,712},{1024,768},{800,600},{720,720},{912,1080},
+    {1080,1920},{720,1600},{390,844},{320,480},{1280,2772},{540,960},
+    {820,1000},{819,1000},{1180,1000},{1179,1000},{360,800},{1280,720}
+}
+local function testViewport()
+    local view=story.view
+    for _,wh in ipairs(resolutions) do
+        local w,h=wh[1],wh[2]
+        local function check(msg,ok)
+            assert(ok,tostring(w).."x"..h.." "..msg)
+        end
+        local function rect(n,obj,l,t,r,b)
+            local p,k=obj.Position,obj.Scale.x
+            local a={p.x+l*k,p.y+t*k,p.x+r*k,p.y+b*k}
+            check(n.." outside screen",a[1]>=0 and a[2]>=0 and a[3]<=w and a[4]<=h and k>0)
+            return a
+        end
+        local function apart(n,a,b)
+            check(n.." overlap",a[3]<=b[1] or b[3]<=a[1] or a[4]<=b[2] or b[4]<=a[2])
+        end
+        local function cover(n,obj)
+            local p,s=obj.Position,obj.Size
+            check(n.." gap",p.x-s.x/2<=0 and p.y-s.y/2<=0 and p.x+s.x/2>=w and p.y+s.y/2>=h)
+        end
+        hud.Viewport.Size=Vector2.new(w,h)
+        run.RenderStepped.frame(0)
+        for _,obj in ipairs({view,duel,shade}) do
+            check("root drift",obj.Size.x==w and obj.Size.y==h and obj.Position.x==0 and obj.Position.y==0)
+        end
+        cover("world",view.Landscape)
+        cover("home",hud.Coast)
+        cover("arena",duel.Sea)
+        local quit=rect("exit",hud.Exit,-164,-6,20,68)
+        local left=rect("profile",profile,-8,0,342,245)
+        apart("home header",left,quit)
+        apart("home buttons",left,rect("fight/show",entry,-146,-59,146,123))
+        local tabs=rect("maps",view.Nav,-8,0,w/h<1.18 and 797 or 390,w/h<1.18 and 210 or 420)
+        local back=rect("back",view.Bottom,-10,-80,230,8)
+        local action=rect("action",view.Action,-542,-116,5,4)
+        local a=rect("port",view.Pin1,-117,-116,117,116)
+        local b=rect("ruin",view.Pin2,-117,-116,117,116)
+        apart("destinations",a,b)
+        apart("footer",action,back)
+        check("exit outside home",not hud.Exit.Visible)
+        for _,box in ipairs({tabs,action,back}) do
+            apart("first marker",a,box)
+            apart("second marker",b,box)
+        end
+        apart("nav and back",tabs,back)
+        apart("nav and action",tabs,action)
+        rect("field",field,-639,-356,639,356)
+        rect("sheet",sheet,-570,-313,570,313)
+        rect("result",result,-258,-133,258,133)
+        check("selection changed",story.map==1 and story.stage==2)
+    end
+end
+
+testStory=function()
+    local view=story.view
+    assert(guild.leader==player and guild.members.pet==petLineup[1] and guild.members.heroes==heroes)
+    assert(core.portrait.Parent==profile.Portrait and profile.Leader.Title==player.Nickname)
+    assert(profile.Visible and profile.Rank.Title=="冒险团  Lv.1" and not view.Visible)
+    local oldLevel,oldPet=level,petLineup[1].level
+    level,petLineup[1].level=100000,100
+    profile.Story.Click.fire()
+    local d=story.deck
+    local function frames(n) for i=1,n do run.RenderStepped.frame(1/60) end end
+    local function clickCard(j)
+        local slot=d.slots[j%7+1]
+        assert(slot.j==j and slot.root.Visible)
+        local q,p=d.surface,slot.root.Position
+        q.TouchBegin.fire(q,0,p)
+        q.TouchEnd.fire(q,0,p)
+    end
+    assert(not view.Visible and d.root.Visible and not entry.Visible and not profile.Visible)
+    assert(d.selected==1 and d.hint.Title=="点击进入"
+        and d.focus.gate.Title=="探索度 0%" and d.playing and not hud.Exit.Visible)
+    assert(not d.header and not d.rank and not hud.Pill)
+    local firstAlpha=d.hint.Alpha
+    assert(#d.focus.scene.tiles==16 and not d.focus.face.Visible and d.focus.scene.root.Visible)
+    assert(#d.glints==60 and not d.comets and d.halo.Alpha>.7)
+    assert(d.halo.Icon:find("SunCorona",1,true) and d.focus.scene.near.Icon:find("AnemoSails",1,true))
+    local firstGlow=d.halo.Alpha
+    local firstDust=d.glints[1].Position
+    frames(18)
+    assert(d.focus.scene.near.Rotation>0 and d.focus.scene.far.Rotation<0 and d.focus.scene.seeds[1].Position.y<300)
+    assert(d.halo.Alpha~=firstGlow)
+    assert(d.glints[1].Position.y~=firstDust.y and d.hint.Alpha<firstAlpha)
+    local flower=d.focus.scene.flower
+    frames(25)
+    assert(flower.Rotation>8 and flower.Position.x>80 and #d.focus.scene.seeds==15)
+    local fresh=0
+    for _,q in ipairs(d.focus.scene.seeds) do if q.Visible and q.Position.y>203 then fresh=fresh+1 end end
+    assert(fresh>=5,"missing seed burst")
+    frames(69)
+    assert(flower.Rotation<0 and flower.Position.x<70)
+    for _,wh in ipairs(resolutions) do
+        local w,h=wh[1],wh[2]
+        hud.Viewport.Size=Vector2.new(w,h)
+        frames(1)
+        local s=d.scale
+        assert(d.cy-298*s>=-1 and d.hintY+23*s<=h+1)
+        assert(d.hintY-22*s>=d.cy+297*s and 500*s<=w)
+        assert(math.abs(d.slots[1].root.Position.x-w/2)<1 and d.slots[1].rim.Visible)
+        for _,v in ipairs(d.sky) do assert(v.Size.x>=w and v.Size.y>=h) end
+        assert((d.back.Position.x+d.back.Size.x/2<w/2-190*s or d.back.Position.y+d.back.Size.y/2<d.cy-263*s) and d.back.Position.y>=d.back.Size.y/2-1)
+    end
+    clickCard(1)
+    frames(10)
+    assert(d.selected==2 and d.slots[2].lock.Visible and d.sky[2].Alpha>0 and d.sky[2].Alpha<1)
+    assert(d.hint.Title=="冒险团 Lv.5 解锁" and not d.playing)
+    assert(math.abs(d.halo.Position.x-d.focus.root.Position.x)<2 and d.focus.face.Visible)
+    local frozen=d.slots[1].scene.frame
+    frames(4)
+    assert(frozen==d.slots[1].scene.frame)
+    frames(35)
+    local rail=d.rail
+    assert(rail.slot==d.focus and rail.root.Visible and rail.root.Parent==d.focus.root and #rail.frames==72)
+    assert(rail.frames[rail.index].Grayed and d.sky[2].Icon:find("ExpressVista",1,true))
+    local seen={}
+    for i=1,72 do
+        run.RenderStepped.frame(1/24)
+        assert(not seen[rail.index] and rail.frames[rail.index].Visible and rail.frames[rail.index].Grayed)
+        seen[rail.index]=true
+        for n,frame in ipairs(rail.frames) do assert(frame.Visible==(n==rail.index)) end
+    end
+    guild.level=5
+    frames(1)
+    assert(not d.focus.lock.Visible and not rail.frames[rail.index].Grayed)
+    guild.level=1
+    frames(1)
+    clickCard(0)
+    frames(40)
+    assert(not rail.root.Visible)
+    assert(d.pos==0 and d.sky[1].Alpha==1 and d.sky[2].Alpha==0 and not view.Visible)
+    for j=1,4 do
+        clickCard(j)
+        frames(40)
+        assert(d.selected==j%4+1 and d.sky[d.selected].Alpha==1)
+        if j<4 then
+            clickCard(j)
+            assert(not view.Visible and not loading and d.slots[j+1].locked)
+        end
+    end
+    -- Press directly over artwork, side lock, nameplate, and finally a gap.
+    local q=d.surface
+    local function swipe(x,y,dx,dy,expected,hold)
+        local start=d.pos
+        q.TouchBegin.fire(q,0,Vector2.new(x,y))
+        local mid=Vector2.new(x+dx*.6,y+dy*.6)
+        q.TouchMove.fire(q,0,mid)
+        frames(1)
+        if math.abs(dx)>math.abs(dy) then assert(math.abs(d.pos-start+dx*.6/d.step)<.001) end
+        local finish=Vector2.new(x+dx,y+dy)
+        q.TouchMove.fire(q,0,finish)
+        frames(hold or 9)
+        q.TouchEnd.fire(q,0,finish)
+        frames(40)
+        assert(not view.Visible and d.pos==expected and d.root.Visible,"swipe did not settle")
+    end
+    assert(q.RenderIndex>d.hint.RenderIndex and q.RenderIndex<d.back.RenderIndex)
+    assert(d.surface.Size.x==d.w and d.surface.Size.y==d.h)
+    swipe(d.focus.x,d.focus.y-95*d.scale,-.3*d.step,5,5)
+    local right=d.slots[7]
+    assert(right.locked and right.root.Visible)
+    swipe(right.x,right.y-64*right.k,-.3*d.step,0,6)
+    swipe(d.focus.x,d.focus.y+163*d.scale,.28*d.step,0,5)
+    swipe(d.focus.x,d.focus.y,.1*d.step,0,4,1)
+    swipe(d.focus.x,d.focus.y,0,86,4)
+    swipe(d.focus.x,d.focus.y,.12*d.step,0,4)
+    swipe(d.w*.5,4,-.33*d.step,0,5)
+    swipe(d.focus.x,d.focus.y,.73*d.step,0,4)
+    q.TouchBegin.fire(q,0,Vector2.new(640,300))
+    local p=Vector2.new(640+d.step*.88,300)
+    q.TouchMove.fire(q,0,p)
+    frames(8)
+    q.TouchEnd.fire(q,0,p)
+    frames(40)
+    assert(not view.Visible and d.pos==3 and d.selected==4)
+    clickCard(4)
+    frames(40)
+    assert(d.pos==4 and not view.Visible)
+    clickCard(4)
+    assert(view.Visible and not d.root.Visible and story.map==1 and story.stage==1)
+    assert(view.Nav.Map1.World.Title=="提瓦特" and not view.Nav.Map2.Visible)
+    story.select(2,1)
+    view.Action.Enter.Click.fire()
+    assert(not loading and not story.saved and view.Visible and not view.Pin1.Visible)
+    assert(view.Action.Enter.Caption.Title=="未解锁")
+    assert(view.Action.Enter.Skin.Icon=="sandboxId://Story/ArtDisabled.png")
+    story.select(1,1)
+    view.Pin2.Pick.Click.fire()
+    testViewport()
+    assert(view.Pin2.Pick.Skin.Icon=="sandboxId://Story/ArtTempleOn.png")
+    assert(view.Pin1.Pick.Skin.Icon=="sandboxId://Story/ArtPort.png")
+    assert(view.Action.Enter.Skin.Icon=="sandboxId://Story/ArtEnter.png")
+    assert(story.stage==2 and view.Pin2.Visible and view.Pin2.Pick.Skin.Icon=='sandboxId://Story/ArtTempleOn.png')
+    view.Action.Enter.Click.fire()
+    assert(loading and not view.Visible and not profile.Visible)
+    for _,wh in ipairs(resolutions) do
+        hud.Viewport.Size=Vector2.new(wh[1],wh[2])
+        story.reflow()
+        progress(loading)
+        local root=loadUI.root
+        assert(math.abs(root.Position.x-wh[1]/2)<=1 and math.abs(root.Position.y-wh[2]/2)<=1)
+        assert(root.Rail.Size.x*root.Scale.x<wh[1] and root.Progress.Position.y+23<root.Size.y)
+        assert(not hud.Exit.Visible and not speed.Visible and not clock.Visible)
+        local w,h=wh[1],wh[2]
+        local s=speed.Scale.x
+        assert(not combat.skip.Visible and combat.skip.Position.x-78*s>0 and combat.skip.Position.x+156*s<speed.Position.x and combat.skip.Position.y==speed.Position.y)
+        assert(math.abs(speed.Position.x-w+100*s)<1 and math.abs(speed.Position.y-h+50*s)<1,"corner speed")
+        assert(math.abs(clock.Position.x-w/2)<1 and clock.Position.y>29*clock.Scale.y)
+        assert(speed.Position.x+78*s<w and speed.Position.y+30*s<h)
+    end
+    finishLoading()
+    assert(active and not field.Stats and level==1 and enemyLineup[1]==3 and guild.level==1)
+    story.syncBack()
+    assert(not story.back.Visible and clock.Visible and clockPlate.Visible and speed.Visible and not hud.Exit.Visible)
+    hud.Exit.Click.fire() assert(not core.exit)
+    home()
+    assert(level==100000 and enemyLineup==defaultEnemies and view.Visible and story.stage==2)
+    assert(not story.maps[1].stages[2].cleared and not hud.Exit.Visible)
+    local function resolve(which,win,percent)
+        story.select(1,which)
+        view.Action.Enter.Click.fire()
+        finishLoading()
+        assert(story.saved and active)
+        for _,a in ipairs(party) do if a.side==(win and -1 or 1) then a.hp=0 end end
+        assert(combat.skip.Visible)
+        combat.skip.Click.fire()
+        assert(result.Visible and not active and not combat.skip.Visible)
+        story.syncBack() assert(story.back.Visible) story.back.Click.fire()
+        story.syncBack() assert(story.back.Visible) story.back.Click.fire()
+        assert(d.focus.gate.Title=="探索度 "..percent.."%" and d.hint.Title=="点击进入")
+        clickCard(0)
+    end
+    resolve(2,false,0)
+    resolve(2,true,50)
+    resolve(2,true,50)
+    resolve(1,true,100)
+    guild.level=5
+    story.syncBack() assert(story.back.Visible) story.back.Click.fire()
+    assert(d.root.Visible and d.selected==1)
+    clickCard(1)
+    frames(40)
+    assert(not d.slots[2].lock.Visible and d.selected==2)
+    clickCard(2)
+    frames(40)
+    clickCard(2)
+    assert(view.Visible and story.map==2)
+    assert(view.Pin1.Visible and not view.Pin2.Visible and view.Action.Enter.Caption.Title=="进入副本")
+    view.Action.Enter.Click.fire()
+    assert(loading and story.saved)
+    loadUI.cancel.Click.fire()
+    assert(view.Visible and not story.saved and not loading and level==100000)
+    story.syncBack() assert(story.back.Visible) story.back.Click.fire()
+    assert(d.root.Visible and d.selected==3 and d.focus.gate.Title=='探索度 0%')
+    guild.level=1
+    frames(1)
+    assert(d.focus.lock.Visible and d.hint.Title=='冒险团 Lv.5 解锁')
+    d.back.Click.fire()
+    assert(entry.Visible and profile.Visible and not view.Visible and not duel.Visible)
+    assert(profile.Rank.Title=="冒险团  Lv.1")
+    level,petLineup[1].level=oldLevel,oldPet
+end
+actors.testAudio=function()
+    randomState=sampleSeed
+    testLineup({0,0,0,0})
+    requestLoad(false)
+    assert(loading.audioCount==32)
+    finishLoading()
+    local snd=combat.sound
+    local first=party[1]
+    assert(first.sounds and snd.bank.Kaeya and not snd.bank.U3)
+    local slash=first.sounds.Attack.node
+    local slashBefore=slash.starts
+    assert(slash.SoundPath=="sandboxId://Battle/Audio/Kaeya_Attack.ogg" and not slash.on)
+    for _,v in ipairs(party) do v.progress=-1000000 v.energy=0 v.dodge=0 end
+    first.progress=2000
+    for j=1,3 do step() end
+    assert(not slash.on)
+    step()
+    assert(slash.on and not first.sounds.Hit.node.on)
+    for j=1,4 do step() end
+    assert(first.sounds.Hit.node.on and #snd.playing==2)
+    local victim=party[5]
+    victim.dodge=1
+    local shot=party[2].sounds.Hit.node
+    local before=shot.starts
+    hit(party[2],victim,1)
+    assert(not shot.on and shot.starts==before)
+    victim.dodge=0
+    hit(party[2],victim,1,"rain")
+    hit(party[2],victim,1,"rain")
+    assert(shot.on and shot.starts==before+1)
+    for i=2,3 do
+        local a=party[i]
+        a.energy=a.cost launch(a)
+    end
+    combat.openCasts()
+    assert(#combat.queue==2 and snd.locked and not slash.on and slash.held)
+    local actor=combat.queue[1]
+    assert(snd.voice==actor.sounds.Burst and snd.voice.node.on)
+    local used=snd.voice.node
+    local plays=used.starts
+    testControls.togglePause()
+    assert(used.held and not used.on and slash.held)
+    testControls.togglePause()
+    assert(used.on and used.starts==plays and slash.held)
+    combat.closeCast()
+    assert(not used.on and snd.voice==combat.queue[1].sounds.Burst and slash.held)
+    combat.closeCast()
+    assert(not snd.locked and not snd.voice and slash.on and slash.starts==slashBefore+1)
+    testControls.inspect()
+    assert(slash.held)
+    child(sheet,"Close").Click.fire()
+    assert(slash.on)
+    for _,a in ipairs(party) do snd.cue(a,"Attack") end
+    assert(#snd.playing==6)
+    speed.Click.fire()
+    assert(rate==2)
+    snd.cast(first,rate)
+    assert(snd.voice==first.sounds.Fast and snd.voice.node.on)
+    home()
+    assert(not first.sounds.Fast.node.on and #snd.playing==0 and not snd.voice)
+    requestLoad(false)
+    assert(loading.audioCount==32 and loading.audioHits==32 and not loading.audio)
+    loadUI.cancel.Click.fire()
+    -- 两队镜像角色共用音源，同一时刻不重复叠加同一段声音。
+    testLineup({1,2,5,7})
+    requestLoad(false)
+    assert(loading.audioCount==16 and party[1].sounds==party[5].sounds)
+    loadUI.cancel.Click.fire()
+    testLineup({3,4,6,7})
+    requestLoad(false)
+    finishLoading()
+    for _,a in ipairs(party) do
+        snd.cue(a,"Attack")
+        snd.cue(a,"Hit",true)
+        snd.cast(a,1)
+        assert(snd.voice.node.on and snd.voice==a.sounds.Burst)
+        snd.cast(nil,1)
+        snd.cast(a,2)
+        assert(snd.voice.node.on and snd.voice==a.sounds.Fast)
+        snd.cast(nil,1)
+    end
+    home()
+    testLineup({0,0,0,0})
+    requestLoad(true)
+    assert(not loading.audioCount and not next(snd.bank))
+    loadUI.cancel.Click.fire()
+    randomState=sampleSeed
+end
+actors.testTeam=function()
+        local g,tm=story.gallery,story.team
+        local page=g.root.Page
+        local function pick(i) page.Formation["Slot"..i].Pick.Click.fire() end
+        local function deploy() page.Actions.Deploy.Click.fire() end
+        local function move() page.Actions.Move.Click.fire() end
+        hud.Viewport.Size=Vector2.new(1280,720)
+        run.RenderStepped.frame(.016)
+        tm.link.Open.Click.fire()
+        assert(g.teamMode and page.Formation.Visible and tm.total==4 and #g.rows==4)
+        assert(page.Info.Hero.Title=="凯亚" and page.Info.Status.Title=="已上阵")
+        assert(g.root.Back.Position.x==54 and g.root.Back.Size.x==82)
+        move() pick(3)
+        assert(lineup[1]==-3 and lineup[3]==-1 and party[1].name=="丽莎")
+        deploy()
+        assert(lineup[3]==false and party[3].empty and tm.total==3)
+        deploy() pick(3)
+        assert(lineup[3]==-1 and tm.total==4)
+        pick(3) deploy()
+        pick(5) deploy()
+        assert(not petLineup[1] and page.Info.Companion.Visible and not page.Info.Details.Visible)
+        g.root.Back.Click.fire()
+        assert(tm.link.Visible and not g.root.Visible)
+        local plan=buildPlan(false)
+        for _,it in ipairs(plan) do
+            assert(not it.path:find("Kaeya",1,true) and not it.path:find("Paimon",1,true))
+        end
+        randomState=sampleSeed
+        enterTest()
+        assert(not field.Blue and not field.Red and not field.Score and not field.PetLeft.Visible)
+        assert(party[3].hp==0 and not party[3].body.Visible and party[3].max==0)
+        for j=1,520 do run.RenderStepped.frame(.033) end
+        assert(not party[3].body.Visible and not party[3].motion)
+        assert(story.back.Visible==not active and not hud.Exit.Visible)
+        if active then
+            testControls.inspect()
+            assert(sheet.Visible and sheet.V3_1.Title=="—")
+            child(sheet,"Close").Click.fire()
+            assert(not sheet.Visible and active)
+        end
+        home()
+        run.RenderStepped.frame(.01)
+        assert(tm.link.Visible and entry.Visible and not story.back.Visible)
+        tm.link.Open.Click.fire()
+        pick(5) deploy()
+        assert(petLineup[1]==guild.members.pet)
+        pick(1) deploy()
+        pick(2) deploy()
+        pick(4) deploy()
+        assert(tm.total==1 and lineup[4]==-4)
+        g.root.Back.Click.fire()
+        testLineup({0,0,0,0})
+        g.lastHero=nil
+        randomState=sampleSeed
+    end
+testGate=function()
+    assert(not next(requests) and not active and not loading)
+    local idlePath="sandboxId://Battle/Idle/Kaeya_1.png"
+    local lastPath="sandboxId://Battle/Combat/BarbaraBody_21.png"
+    holdAsset=idlePath
+    child(entry,"Fight").Click.fire()
+    local job=loading
+    assert(not combat.skip.Visible)
+    combat.skip.Click.fire() assert(loading==job and not result.Visible)
+    assert(duel.Visible and duel.Sea.Visible and not field.Visible and not hud.Exit.Visible and not hud.Pill)
+    assert(not loadUI.root.Card and not loadUI.back.Visible and not loadUI.retry.Visible and not loadUI.fill.Visible)
+    local firstHint=loadUI.root.Hint.Title
+    assert(#firstHint>0 and loadUI.root.Progress.Title=="正在加载   0%")
+    hud.Viewport.Size=Vector2.new(1600,700)
+    assert(#job.list==2000,"unexpected full plan "..#job.list)
+    child(entry,"Fight").Click.fire()
+    assert(loading==job)
+    for n=1,145 do
+        run.RenderStepped.frame(0.05)
+        assert(tick==0 and not active and #job.pending<=16)
+    end
+    assert(job.done==1999 and loadUI.fill.Size.x==math.floor(1168*1999/2000) and requests[idlePath]==1)
+    assert(loadUI.root.Size.x==1600 and loadUI.fill.Position.y==622)
+    local panel=loadUI.root
+    for _,txt in ipairs({panel.Hint,panel.Progress}) do
+        assert(txt.Position.x==panel.Rail.Position.x and txt.Pivot.x==0.5 and txt.TextHAlignment==1)
+        assert(txt.IsAutoSize==3 and txt.OutlineEnable and txt.OutlineSize==3 and txt.FontSize>=29)
+    end
+    assert(panel.Progress.Position.y+panel.Progress.Size.y/2<panel.Size.y)
+    assert(panel.Fill.Size.y==15 and panel.Rail.Size.y==64 and not panel.Fill.Gloss and not panel.Fade1 and not panel.Rim)
+    assert(panel.Rail.Icon=="sandboxId://Story/Voyage.png" and panel.Fill.Icon=="sandboxId://Story/Flow.png")
+    assert(panel.Tip.Icon=="sandboxId://Story/Polaris.png" and panel.Mist.Icon=="sandboxId://Story/Veil.png")
+    assert(panel.Retry.Icon=="sandboxId://Story/ArtEnter.png" and panel.Return.Icon=="sandboxId://Story/Royal.png")
+    assert(loadUI.root.Progress.Title=="正在加载   99%" and loadUI.root.Hint.Title==firstHint)
+    assert(loadUI.root.Tip.Position.x==216+loadUI.fill.Size.x)
+    hud.Viewport.Size=Vector2.new(1280,720)
+    assert(requests[lastPath]==1 and requests["sandboxId://Battle/Combat/FrostShot_1.png"]==1)
+    assert(not requests["sandboxId://Battle/Troops/U4Body_1.png"])
+    loadUI.cancel.Click.fire()
+    assert(entry.Visible and not loading and not loadUI.root.Visible)
+    local stale=callbacks[1]
+    requestLoad(false)
+    local resumed=loading
+    for n=1,20 do run.RenderStepped.frame(0.05) end
+    stale(idlePath,1)
+    run.RenderStepped.frame(.1)
+    assert(resumed.done==1999 and not active,"stale callback bypassed gate")
+    callbacks[#callbacks](idlePath,1)
+    cache[idlePath]=1 holdAsset=nil
+    finishLoading()
+    assert(active and tick==0 and not loadUI.root.Visible and field.Visible and not hud.Exit.Visible and not hud.Pill and duel.Sea.RenderIndex==0)
+    -- 取消后重新进入，前一轮已经取回但还没绘制的帧仍需预绘。
+    assert(#resumed.warm==2071 and resumed.frame==2071)
+    assert(resumed.castCount==513 and #resumed.castSteps==24)
+    for f,step in ipairs(resumed.castSteps) do
+        local seen={}
+        for _,it in ipairs(step) do assert(it.step==f and loadUI.castSeen[it.image]) seen[it.image]=true end
+        for _,a in ipairs(party) do
+            assert(seen[a.ult.body[f]] and (not a.ult.weapon or seen[a.ult.weapon[f]]))
+        end
+    end
+    local paths,unique={},0
+    for _,item in ipairs(resumed.warm) do
+        assert(not loadUI.undrawn[item.path])
+        if paths[item.path] then
+            assert(item.image.Name:sub(1,4)=="Wave" and paths[item.path]==1)
+        else unique=unique+1 end
+        paths[item.path]=(paths[item.path] or 0)+1
+    end
+    assert(unique==1999)
+    for _,suffix in ipairs({"CutIn/Kaeya_3","CutIn/U7_2","CutIn/Cryo_1","CutIn/Anemo_1","Ultimate/KaeyaBody_24","Ultimate/KaeyaWeapon_24","Ultimate/KaeyaFront_9","Ultimate/DownpourFX_9","Ultimate/LanternFX_9","Ultimate/Bolt_1","Auras/Orbit_2","Auras/WardShell_2","Combat/MendHit_10","Combat/FrostShot_8","Pets/PaimonFX_24"}) do
+        assert(paths["sandboxId://Battle/"..suffix..".png"],suffix)
+    end
+    home()
+    requestLoad(false)
+    local cached=loading
+    finishLoading()
+    assert(cached.hits==2000 and #cached.warm==0 and not cached.frame and tick==0)
+    for path in pairs(paths) do assert(requests[path]==(path==idlePath and 2 or 1),path) end
+    home()
+    local missing="sandboxId://Battle/Ultimate/KaeyaFront_9.png"
+    cache[missing]=nil
+    holdAsset=missing
+    requestLoad(false)
+    local partial=loading
+    for i=1,15 do run.RenderStepped.frame(.05) end
+    assert(partial.done==1999 and not active and partial.hits==1999 and #partial.warm==1)
+    cache[missing]=1 holdAsset=nil
+    callbacks[#callbacks](missing,1)
+    run.RenderStepped.frame(.05)
+    run.RenderStepped.frame(.05)
+    assert(partial.frame==1 and party[1].ult.front[9].Visible and not active)
+    finishLoading()
+    assert(not party[1].ult.front[9].Visible and requests[missing]==2 and tick==0)
+    home()
+    failAsset=lastPath
+    cache[lastPath]=nil
+    requestLoad(false)
+    for i=1,58 do run.RenderStepped.frame(.05) end
+    assert(loading.failed and not active and loadUI.retry.Visible and not loadUI.back.Visible and requests[lastPath]==4)
+    failAsset=nil
+    assert(loadUI.root.Hint.Title:find("加载失败") and loadUI.root.Progress.Title:find("加载中断"))
+    loadUI.again.Click.fire()
+    assert(not loadUI.root.Hint.Title:find("加载失败") and not loadUI.back.Visible)
+    finishLoading()
+    assert(active and requests[lastPath]==5 and tick==0)
+    home()
+    requestLoad(true)
+    assert(#loading.list==433)
+    for _,item in ipairs(loading.list) do assert(not item.path:find("Combat/")) end
+    finishLoading()
+    assert(active and showcase and requests[idlePath]==2)
+    home()
+    -- 旧接口不返回本地资源状态时，必须核对原图尺寸，拒绝占位图。
+    unsupported=true
+    requestLoad(true)
+    run.RenderStepped.frame(.05)
+    assert(#loading.pending==16)
+    local first=loading.pending[1]
+    first.probe.ResourceSize=Vector2.new(2,2)
+    run.RenderStepped.frame(.1)
+    assert(loading.done==0)
+    first.probe.ResourceSize=Vector2.new(first.w,first.h)
+    run.RenderStepped.frame(.1)
+    assert(loading.done==1)
+    loadUI.cancel.Click.fire()
+    unsupported=false
+    testLineup({3,6,7,4})
+    requestLoad(false)
+    local ward=false
+    for _,item in ipairs(loading.list) do
+      assert(not item.path:find("Kaeya") and not item.path:find("Barbara") and not item.path:find("Amber") and not item.path:find("Lisa"))
+      if item.path:find("FrostShot") then ward=true end
+    end
+    assert(ward)
+    loadUI.cancel.Click.fire()
+    testLineup({0,0,0,0})
+end
+ testLineup=function(ids) lineup=ids enemyLineup=defaultEnemies equip() end
+testPets=function()
+    local initial=petLineup
+    petLineup={[1]={name="样例",rarity="R",level=1,skill="spring"},[-1]={name="派蒙",rarity="SR",level=51,skill="resonance"}}
+    enterTest()
+    local left,right=party[1],party[5]
+    local function quiet()
+        for _,a in ipairs(party) do a.progress=-1000000 end
+    end
+    quiet()
+    assert(sheet.AllyPet.Title:find("R  样例") and sheet.EnemyPet.Title:find("SR  派蒙"))
+    assert(#party==8 and #activePets==1 and activePets[1].due==160)
+    assert(math.abs(right.charge-1.275)<0.00001 and left.charge==.81)
+    local hp=math.floor(left.max/2)
+    left.hp=hp
+    party[2].hp=0
+    right.hp=1
+    for i=1,159 do step() end
+    assert(left.hp==hp and right.hp==1)
+    testControls.togglePause()
+    run.RenderStepped.frame(0.2)
+    assert(tick==159 and left.hp==hp)
+    testControls.togglePause()
+    step()
+    assert(left.hp==hp+round(left.max*0.08) and right.hp==1 and party[2].hp==0)
+    assert(activePets[1].due==320)
+    left.hp=left.max
+    speed.Click.fire()
+    for i=1,80 do run.RenderStepped.frame(0.05) end
+    assert(tick==320 and activePets[1].due==320)
+    left.hp=hp step()
+    assert(left.hp==hp+round(left.max*0.08) and activePets[1].due==481)
+    enterTest()
+    assert(tick==0 and activePets[1].due==160 and math.abs(right.charge-1.275)<0.00001)
+    petLineup={[1]={name="派蒙",rarity="SR",level=1,skill="resonance"},[-1]={name="样例",rarity="R",level=51,skill="spring"}}
+    enterTest()
+    quiet()
+    assert(right.charge==1.20 and math.abs(left.charge-.86)<0.00001)
+    right.hp=1
+    tick=159 step()
+    assert(right.hp==1+round(right.max*0.12))
+    petLineup={}
+    enterTest()
+    assert(not sheet.AllyPet.Visible and not sheet.EnemyPet.Visible)
+    assert(#activePets==0 and left.charge==.81 and right.charge==1.20)
+    assert(not field.PetLeft.Visible and not field.PetRight.Visible and #buildPlan(false)==1928)
+    petLineup={[1]=initial[1],[-1]=initial[1]}
+    enterTest()
+    assert(field.PetLeft.Visible and field.PetRight.Visible and field.PetRight.Scale.x==-1)
+    assert(field.PetLeft.Idle1.Icon==field.PetRight.Idle1.Icon and #buildPlan(false)==2000)
+    petLineup=initial
+    enterTest()
+    assert(initial[1].rarity=="SR" and sheet.AllyPet.Visible and not sheet.EnemyPet.Visible)
+    assert(sheet.AllyPet.Title:find("SR  派蒙") and sheet.AllyPet.TitleColor==petRarities.SR)
+    assert(initial[1].level==1 and initial[1].name=="派蒙" and petSkills[initial[1].skill].name=="最佳伙伴")
+    assert(not initial[-1] and #activePets==0 and field.PetLeft.Visible and not field.PetRight.Visible)
+    for _,a in ipairs(party) do
+        assert(math.abs(a.charge-attributes(roster[a.id],level).charge-(a.side==1 and .05 or 0))<.00001)
+    end
+    local view=field.PetLeft
+    for f=1,48 do
+        renderPets((f-1)/24,false)
+        local fx=math.ceil(f/2)
+        assert(view["Idle"..f].Size.x==view.Size.x and view["Stars"..fx].Size.y==view.Size.y)
+        assert(view["Idle"..f].Visible and view["Idle"..f].Icon=="sandboxId://Battle/Pets/PaimonIdle_"..f..".png")
+        assert(view["Stars"..fx].Visible and view["Stars"..fx].Icon=="sandboxId://Battle/Pets/PaimonFX_"..fx..".png")
+    end
+    testControls.toggleEffects()
+    for f=1,24 do assert(not view["Stars"..f].Visible) end
+    assert(view.Idle1.Visible)
+    testControls.toggleEffects()
+    assert(view.Stars1.Visible)
+    home()
+end
+testMirrors=function()
+    randomState=sampleSeed
+    for _,ids in ipairs({{-1,-2,-3,-4},{1,2,4,5},{3,6,7,4}}) do
+        lineup,enemyLineup=ids,ids
+        equip()
+        enterTest()
+        local duplicate={}
+        for _,a in ipairs(party) do a.progress=-1000000 a.dodge=0 end
+        for i=1,4 do
+            local l,r=party[i],party[i+4]
+            assert(l.body~=r.body and l.body.Scale.x==-r.body.Scale.x and l.body.Scale.y==1)
+            assert(l.body.Scale.x==1)
+            assert(l.name==r.name and l.stat.Position.y==l.y-96 and r.stat.Position.y==r.y-96)
+            if l.basic then
+                assert(r.basic.body[1].Icon==l.basic.body[1].Icon and r.basic.body[1]~=l.basic.body[1])
+                assert(l.pose[48].Icon==r.pose[48].Icon and r.pose[48].Icon)
+                assert(l.basic.fx[21].Icon==r.basic.fx[21].Icon and r.basic.fx[21].Icon)
+                if r.aura then
+                    assert(r.aura.Scale.x==-1 and math.abs(r.aura.Position.x+l.aura.Position.x-1280)<=1)
+                end
+            end
+            launch(l) launch(r)
+        end
+        tick=3
+        for _,a in ipairs(party) do animate(a) layers(a,a.drawX,a.drawY) end
+        renderCombat()
+        placeMeters()
+        for i=1,4 do
+            local l,r=party[i],party[i+4]
+            if l.basic then
+                assert(l.basic.body[7].Visible and r.basic.body[7].Visible)
+                if r.basic.weapon then assert(r.basic.weapon[7].Visible) end
+            end
+            if not l.melee then
+                local key=element(l,"basic")
+                local s,t=getShot(key,l),getShot(key,r)
+                assert(t~=s and s.shown and t.shown and t[t.index].Icon==s[s.index].Icon)
+                assert(math.abs(l.motion.originX+r.motion.originX-1280)<.001)
+                assert(math.abs(t[t.index].Rotation)>90 and math.abs(s[s.index].Rotation)<90)
+            end
+            assert(r.stat.Position.x==r.body.Position.x and r.stat.Position.y<r.body.Position.y)
+        end
+        tick=7
+        for _,a in ipairs(party) do animate(a) layers(a,a.drawX,a.drawY) end
+        renderCombat()
+        if ids[1]==-1 then
+            assert(bursts.Frost[1][1].Scale.x==1 and bursts.Frost[2][1].Scale.x==-1)
+        end
+        party[2].drawX,party[2].drawY=party[1].drawX,party[1].drawY
+        placeMeters()
+        assert(math.abs(party[2].stat.Position.y-party[1].stat.Position.y)>=24)
+        home()
+    end
+    lineup,enemyLineup={0,0,0,0},defaultEnemies
+    equip()
+end
+
+ testTroopAttack=function(ids)
+    randomState=sampleSeed
+    testLineup(ids)
+    enterTest()
+    for _,u in ipairs(party) do u.progress=-1000000 u.dodge=0 end
+    for i=1,4 do launch(party[i]) end
+    local function check(t,k)
+       if not t then return end
+       for j=1,#t do assert(t[j].Visible==(k==j),"Wrong layer at "..k.." / "..j) end
+    end
+    for n=0,20 do
+      local time=n<=6 and n/2 or (n<=10 and n-3 or n*7/10)
+      tick=math.floor(time)
+      remainder=(time-tick)/20
+      for i,id in ipairs(ids) do
+        local a=party[i]
+        layers(a,a.x,a.y)
+        check(a.pose,0) check(a.prop,0)
+        check(a.basic.body,n+1) check(a.basic.weapon,n+1) check(a.basic.fx,n+1)
+        if a.aura then assert(not a.aura.Visible) elseif a.fx then check(a.fx,0) end
+        local prefix=id==0 and ("sandboxId://Battle/Combat/"..artNames[i]) or ("sandboxId://Battle/Troops/Basic/U"..id)
+        assert(a.basic.body[n+1].Icon==prefix.."Body_"..(n+1)..".png")
+        if a.basic.weapon then assert(a.basic.weapon[n+1].Icon==prefix.."Weapon_"..(n+1)..".png") else assert(i==4 and id==0) end
+        assert(a.basic.fx[n+1].Icon==prefix.."FX_"..(n+1)..".png")
+      end
+      if n==10 then
+        testControls.toggleEffects()
+        for i=1,4 do
+          check(party[i].basic.fx,0)
+          check(party[i].basic.body,11)
+        end
+        testControls.toggleEffects()
+      end
+    end
+    remainder=0
+    for n=0,14 do
+      tick=n
+      for i,id in ipairs(ids) do
+        local a=party[i]
+        animate(a)
+        layers(a,a.drawX,a.drawY)
+        if n==7 then check(a.basic.body,11) end
+        if n==14 then
+           check(a.basic.body,0) check(a.basic.weapon,0) check(a.basic.fx,0)
+           check(a.pose,1) check(a.prop,1)
+        end
+      end
+      renderCombat()
+      for i,id in ipairs(ids) do
+        local a=party[i]
+        local key=element(a,"basic")
+        if not a.melee then
+          local t=getShot(key,a)
+          assert(t.shown==(n>=3 and n<7),"Flight interval "..key)
+          if n==3 then
+            check(a.basic.body,7)
+            local p=id==0 and heroTips[i] or releaseTips[id]
+            assert(a.motion.originX==a.x+p[1]*168/320 and a.motion.originY==a.y+p[2]*168/320)
+            assert(t[1].Visible and t[1].Icon=="sandboxId://Battle/Combat/"..key.."Shot_1.png")
+            for j=0,7 do
+              flight(a,3+j/2)
+              check(t,j+1)
+            end
+          end
+        end
+        if key and n==7 then
+          local v=bursts[key][1]
+          check(v,1)
+          assert(v[1].Icon=="sandboxId://Battle/Combat/"..key.."Hit_1.png")
+        end
+        if key and n==14 then check(bursts[key][1],0) end
+      end
+      if n<7 then assert(party[5].hp==party[5].max) end
+      if n==7 then combat.resolve() assert(party[5].hp<party[5].max) end
+    end
+    enterTest()
+    for _,a in ipairs(party) do a.progress=-1000000 a.dodge=0 end
+    local caster=party[4]
+    if ids[4]==0 then
+        party[1].hp=math.floor(party[1].max*.75)
+        caster.energy=caster.cost
+        launch(caster)
+        assert(caster.motion.kind=="heal")
+        tick=3 renderCombat()
+        assert(not shots.Mend_4 and not shots.Tide_4.shown)
+        tick=7 animate(caster) renderCombat()
+        assert(bursts.Mend[1].shown and combat.sprites.Song4_1.pic.Visible and combat.sprites.Song4_4.pic.Visible)
+        local mage=party[3]
+        mage.energy=100 launch(mage)
+        tick=14 animate(mage) renderCombat()
+        assert(bursts.Volt[1].shown and #combat.events==1 and combat.sprites.Rose3.pic.Visible and combat.sprites.Arc3.pic.Visible)
+        combat.resolve()
+        local enemy=party[7]
+        launch(enemy)
+        tick=17 renderCombat()
+        assert(shots.Bullet_7.shown and math.abs(shots.Bullet_7[shots.Bullet_7.index].Rotation)>90)
+        party[1].dodge=1
+        tick=21 animate(enemy) renderCombat()
+        assert(not bursts.Bullet[1].shown)
+    elseif ids[3]==7 then
+        local mage=party[3]
+        mage.energy=100 launch(mage)
+        tick=3 renderCombat()
+        assert(shots.Frost_3.shown)
+        tick=7 animate(mage) renderCombat()
+        assert(not shots.Frost_3.shown and bursts.Frost[1].shown)
+    end
+    home()
+    for _,t in pairs(shots) do assert(not t.shown) end
+    for _,pool in pairs(bursts) do for _,v in ipairs(pool) do assert(not v.shown) end end
+ end
+ testReserveSkills=function()
+    -- 同帧满能时只播放一人，暂停、换人和恢复均不可偷走逻辑时间。
+    testLineup({0,0,0,0})
+    randomState=sampleSeed
+    enterTest()
+    do
+        local p,q,r=party[1],party[2],party[3]
+        p.energy,q.energy=p.cost,q.cost
+        p.progress,q.progress=2000-p.tempo,2000-q.tempo
+        run.RenderStepped.frame(.05)
+        assert(tick==1 and #combat.queue==2)
+        local a,b=combat.queue[1],combat.queue[2]
+        for _,v in ipairs(party) do
+            local marker=combat.sprites["CastTarget"..v.id]
+            assert((marker and marker.pic.Visible or false)==combat.inArea(a.kind,a.motion.victim,v),"cast marked wrong target")
+        end
+        local petFrame=petViews[1].pose.index
+        local pose,progress,energy,stamp=r.pose.index,r.progress,r.energy,clock.Title
+        assert(a.ult.body.shown and not a.pose.shown and not b.ult.body.shown)
+        -- 模拟武器和身体分别晚到。不能提前撤掉旧姿势，也不能错配两个帧号。
+        do
+            local body,gear=a.ult.body,a.ult.weapon
+            local function late(t)
+                local path=t[2].Icon
+                cache[path]=3
+                combat.elapsed=1/30 combat.showFrame()
+                assert(body[1].Visible and gear[1].Visible and not body[2].Visible and not gear[2].Visible)
+                cache[path]=1
+                combat.showFrame()
+                assert(body[2].Visible and gear[2].Visible and not body[1].Visible and not gear[1].Visible)
+                combat.elapsed=0 combat.showFrame()
+            end
+            late(gear)
+            late(body)
+            for n=1,24 do
+                combat.elapsed=(n-1)/30 combat.showFrame()
+                assert(body[n].Visible and gear[n].Visible and not a.pose.shown)
+                local c=a.cut
+                assert(c.title.Visible and c.title.Title==a.skill and not field.Stats and c.title.Position.x<560)
+                assert(c.title.FontSize==56 and c.slash[1].Size.x>=630)
+                local top,low=party[1].barY-12,party[2].y+78
+                assert(c.slash[1].Position.y+c.slash[1].Size.y/2<top-25 and low<636)
+                assert(c.face[c.face.index].Position.y+c.face[c.face.index].Size.y*c.face[c.face.index].Scale.y/2<top-25)
+                assert(c.face.shown and c.face.index==(n<=5 and 1 or n<=18 and 2 or 3))
+                assert(c.slash.shown and c.wave.shown and c.wave.index==a.ult.fx.index)
+                assert(c.wave[c.wave.index].Icon==a.ult.fx[a.ult.fx.index].Icon)
+            end
+            combat.elapsed=0 combat.showFrame()
+        end
+        testControls.togglePause()
+        run.RenderStepped.frame(.2)
+        assert(combat.elapsed==0 and a.ult.body.index==1)
+        testControls.togglePause()
+        for i=1,15 do run.RenderStepped.frame(.05) end
+        assert(a.ult.body.index==23 and a.ult.weapon.index==23 and a.ult.fx.shown)
+        if a.kind=="frost" then
+            assert(a.ult.front.shown and a.ult.front.index==a.ult.fx.index)
+            assert(a.ult.fx[1].RenderIndex<a.ult.body[1].RenderIndex and a.ult.front[1].RenderIndex>a.ult.body[1].RenderIndex)
+        end
+        assert(petViews[1].pose.index==petFrame)
+        assert(tick==1 and progress==r.progress and energy==r.energy and r.pose.index==pose)
+        testControls.toggleEffects()
+        assert(not a.ult.fx.shown and a.ult.body.shown)
+        assert(not a.cut.title.Visible and not a.cut.face.shown and not a.cut.wave.shown and not a.cut.slash.shown and not field.Stats)
+        testControls.toggleEffects()
+        run.RenderStepped.frame(.05)
+        assert(not a.ult.body.shown and b.ult.body.shown and combat.queue[1]==b)
+        for i=1,16 do run.RenderStepped.frame(.05) end
+        assert(p.pose.shown and q.pose.shown and not p.ult.front.shown)
+        assert(not combat.queue and not b.ult.body.shown and tick==1 and stamp==clock.Title)
+        run.RenderStepped.frame(.05)
+        assert(tick==2 and r.progress==progress+r.tempo)
+        for i=1,6 do run.RenderStepped.frame(.05) end
+        assert(p.frostAt==8 and combat.sprites["Blades1_1"].pic.Visible)
+        r.energy,r.progress=r.cost,2000-r.tempo
+        run.RenderStepped.frame(.05)
+        assert(combat.queue[1]==r)
+        home()
+        assert(not combat.queue and not r.ult.body.shown and not r.cut.title.Visible and not field.Stats)
+        if sampleLevel==1 then
+            -- 以相同的战斗状态重放两次，校验不同演出顺序、镜像及八人同帧。
+            local first
+            for _,seed in ipairs({1,100000}) do
+                testLineup({3,4,6,7})
+                enterTest()
+                combat.showSeed=seed
+                for _,v in ipairs(party) do v.energy,v.progress=v.cost,2000-v.tempo end
+                run.RenderStepped.frame(.05)
+                assert(#combat.queue==8)
+                local order,seen="",{}
+                for j=1,8 do
+                    local v=combat.queue[1]
+                    order=order..v.id
+                    local c=v.cut
+                    assert(c.title.Visible and c.title.Title==v.skill and c.title.Scale.x>0)
+                    assert(c.face[1].Visible and c.face[1].Scale.x*v.side>0 and c.slash[1].Scale.x*v.side>0)
+                    assert((640-c.title.Position.x)*v.side>80 and not field.Effects)
+                    assert(not seen[v] and v.ult.body.shown and v.body.Scale.x==v.side)
+                    seen[v]=true
+                    for _,unit in ipairs(party) do
+                        local cue=combat.sprites["CastTarget"..unit.id]
+                        local hit=combat.inArea(v.kind,v.motion.victim,unit)
+                        assert((cue and cue.pic.Visible or false)==hit,"cue leaked between casts")
+                        if hit and v.kind=="frostgun" then assert(v.ult.fx.shown and unit.side~=v.side) end
+                    end
+                    for t=1,16 do run.RenderStepped.frame(.05) end
+                    assert(not v.ult.body.shown and tick==1)
+                end
+                if first then assert(first~=order) else first=order end
+                assert(not combat.queue)
+                home()
+            end
+        end
+    end
+    testLineup({1,2,5,7})
+    level=sampleLevel
+    randomState=sampleSeed
+    enterTest()
+    local ally,other,gun,mage,foe=party[1],party[2],party[3],party[4],party[5]
+    assert(gun.role=="射手" and not gun.melee and mage.role=="护卫" and not mage.melee)
+    ally.hp=math.floor(ally.max/3)
+    local hp=ally.hp
+    gun.energy=100
+    launch(gun)
+    assert(gun.motion.kind=="pierce" and gun.motion.victim==foe)
+    foe.dodge=0
+    impact(gun,gun.motion)
+    combat.resolve()
+    assert(foe.hp<foe.max and ally.hp==hp,"Gun must damage enemy, not heal")
+    local main,splash=party[6],party[8]
+    mage.crit,main.dodge,splash.dodge=0,0,0
+    local amount=round(mage.max*.10)
+    local function armor()
+        mage.energy=mage.cost
+        launch(mage)
+        combat.resolve()
+        assert(mage.motion.kind=="frostgun" and mage.motion.victim==main and mage.shield==amount)
+    end
+    armor()
+    local initial=foe.hp
+    impact(mage,mage.motion)
+    combat.resolve()
+    assert(main.max-main.hp==damage(mage,main,1.50,false,false))
+    assert(splash.max-splash.hp==damage(mage,splash,.70,false,false) and foe.hp==initial)
+    assert(ally.shield==0 and ally.hp==hp and mage.shieldUntil==120)
+    do
+        local was=effectsEnabled
+        effectsEnabled=true renderCombat()
+        local shell=combat.sprites.Barrier4.pic
+        assert(shell.Visible and shell.Position.x==round(mage.drawX) and shell.Size.x>=166)
+        assert(not combat.sprites.Barrier1 or not combat.sprites.Barrier1.pic.Visible)
+        mage.drawX=mage.drawX+19 renderCombat()
+        assert(shell.Position.x==round(mage.drawX))
+        mage.drawX=mage.drawX-19
+        effectsEnabled=false renderCombat()
+        assert(not shell.Visible and not combat.sprites.Barrier4Front.pic.Visible and mage.shield==amount)
+        effectsEnabled=was
+    end
+    mage.dodge,foe.crit=0,0
+    local dmg=damage(foe,mage,1,false,false)
+    hit(foe,mage,1)
+    combat.resolve()
+    assert(mage.hp==mage.max and mage.shield==amount-dmg and mage.received==0)
+    tick=10
+    armor()
+    assert(mage.shield==amount and mage.shieldUntil==130,"Shield should refresh")
+    mage.shield=dmg-3
+    hit(foe,mage,1)
+    combat.resolve()
+    assert(mage.hp==mage.max-3 and mage.shield==0 and mage.received>0,"Only overflow hits HP")
+    renderCombat() assert(not combat.sprites.Barrier4.pic.Visible)
+    armor()
+    for _,u in ipairs(party) do u.progress=-1000000 u.motion=nil end
+    tick=129
+    step()
+    assert(mage.shield==amount)
+    renderCombat() assert(combat.sprites.Barrier4.pic.Visible)
+    step()
+    renderCombat() assert(mage.shield==0 and not combat.sprites.Barrier4.pic.Visible,"Expiry")
+    armor()
+    enterTest()
+    assert(mage.shield==0 and mage.shieldUntil==0,"Restart clears shields")
+    home()
+-- 用实际战斗脚本比对降速版测算表。固定血量、无宠物和受击回能，排除阵容差异。
+local function testSkillTiming()
+    local expected={
+        {-1,76,80,45,237,474,711,948,1185},
+        {-2,96,80,57,167,334,500,667,834,1000,1167},
+        {-3,58,100,34,311,621,932},
+        {-4,69,90,41,174,348,522,696,870,1044},
+        {1,62,80,37,194,388,581,775,968,1162},
+        {2,77,75,46,286,572,858,1143},
+        {3,88,75,52,160,319,478,637,796,955,1114},
+        {4,101,80,60,218,436,654,872,1090},
+        {5,88,95,52,273,546,819,1091},
+        {6,90,75,54,200,400,600,800,1000,1200},
+        {7,56,85,33,215,429,643,858,1072},
+    }
+    local pets,oldFX=petLineup,effectsEnabled
+    petLineup,effectsEnabled={},false
+    randomState=sampleSeed
+    for _,row in ipairs(expected) do
+        testLineup({row[1],0,0,0})
+        start()
+        local actor=party[1]
+        assert(actor.tempo==row[2] and actor.cost==row[3])
+        local actions,casts=0,0
+        for t=1,1200 do
+            for _,a in ipairs(party) do
+                if a~=actor then a.progress=-1000000 end
+                a.hp=a==actor and math.floor(a.max*.6) or a.max
+            end
+            step()
+            local m=actor.motion
+            if m and m.start==t then
+                actions=actions+1
+                assert(t==math.ceil(actions*2000/row[2]),actor.name.." cadence")
+                if m.kind~="basic" then
+                    casts=casts+1
+                    assert(row[4+casts]==t,actor.name.." skill at "..t)
+                end
+            end
+        end
+        assert(actions==row[4] and casts==#row-4,actor.name.." 60s")
+        home()
+    end
+    petLineup,effectsEnabled=pets,oldFX
+end
+local function testSkillRules()
+    local initialFX=effectsEnabled
+    effectsEnabled=false
+    local function reset(ids)
+        testLineup(ids)
+        enterTest()
+        for _,a in ipairs(party) do
+            a.dodge,a.crit,a.progress=0,0,-1000000
+        end
+        tick=1
+    end
+    local function cast(a,b)
+        impact(a,{kind=a.kind,victim=b})
+        combat.resolve()
+    end
+    reset({0,0,0,0})
+    local k,a,l,h,x,y,z,w=table.unpack(party)
+    h.energy=h.cost
+    launch(h)
+    assert(h.energy==h.cost and h.motion.kind=="basic","hold heal")
+    k.hp=math.floor(k.max*.6)
+    a.hp=math.floor(a.max*.7)
+    local hk,ha=k.hp,a.hp
+    launch(h)
+    assert(h.energy==0 and h.motion.kind=="heal")
+    effectsEnabled=true
+    cast(h,k)
+    local amount=round(h.max*18.0/100)
+    assert(k.hp==hk+amount and a.hp==ha+amount and l.hp==l.max)
+    cast(k,x)
+    cast(a,y)
+    cast(l,x)
+    assert(x.shredUntil==81 and x.hp<x.max and y.hp<y.max and z.hp==z.max and w.hp<w.max)
+    assert(#combat.events==3 and k.guard==0)
+    effectsEnabled=true
+    a.rainAt,a.rainLane=tick,0
+    tick=4 renderCombat()
+    -- 同一对阵位的前后遮挡随脚底变化，和角色左右朝向无关。
+    do
+        local back=combat.sprites.Orbit1.pic
+        local front=combat.sprites.Orbit1Front.pic
+        assert(back.RenderIndex<k.body.RenderIndex and front.RenderIndex>k.body.RenderIndex)
+        assert(back.Position.y+back.Size.y/2==front.Position.y-front.Size.y/2 and front.Alpha==back.Alpha)
+        assert(front.Position.x==back.Position.x and front.Size.x==back.Size.x)
+        local prev=x.drawY
+        x.drawY=k.drawY+15 renderCombat()
+        assert(front.RenderIndex<x.body.RenderIndex and k.stat.RenderIndex>x.body.RenderIndex+4)
+        x.drawY=k.drawY-15 renderCombat()
+        assert(x.body.RenderIndex+4<back.RenderIndex)
+        x.drawY=prev
+        local blade=combat.sprites.Blades1_1.pic
+        renderCombat()
+        local z=blade.RenderIndex
+        combat.spellEffects(k,tick+15)
+        assert((z-k.body.RenderIndex)*(blade.RenderIndex-k.body.RenderIndex)<0)
+        renderCombat()
+    end
+    -- 选择优先级只看阵位和战斗状态，绝不依赖渲染顺序。
+    do
+        local g,hp1,hp2,hp3,hp4=x.guard,x.hp,y.hp,z.hp,w.hp
+        x.hp,y.hp,z.hp,w.hp=x.max,y.max,z.max,1
+        assert(target(k,false)==x and target(a,false)==y)
+        assert(target(k,false,"snipe")==w and target(k,false,"feather")==x)
+        x.guard=tick+60
+        assert(target(a,false,"snipe")==x and target(a,false,"feather")==x)
+        assert(combat.inArea("frost",x,y) and not combat.inArea("frost",x,z))
+        assert(combat.inArea("rain",x,z) and not combat.inArea("rain",x,y))
+        x.guard,x.hp,y.hp,z.hp,w.hp=g,hp1,hp2,hp3,hp4
+    end
+    assert(combat.sprites.Orbit1.pic.Size.x>=230 and combat.sprites.Blades1_1.pic.Size.x>=100)
+    assert(combat.sprites.Impact1_5.pic.Visible and combat.sprites.Impact1_6.pic.Visible and combat.sprites.Shred5.pic.Visible)
+    assert(not combat.sprites.Impact1_7 or not combat.sprites.Impact1_7.pic.Visible)
+    assert(combat.sprites.Blades1_1.pic.Visible and combat.sprites.Rose3.pic.Visible and combat.sprites.Rain2_6.pic.Visible)
+    effectsEnabled=false renderCombat()
+    for _,q in pairs(combat.sprites) do assert(not q.pic.Visible) end
+    local frost,rain,rose=combat.events[1],combat.events[2],combat.events[3]
+    for t=2,141 do tick=t combat.advance() combat.resolve() end
+    assert(frost.index==9 and rain.index==6 and rose.index==7 and #combat.events==0)
+    assert(z.hp<z.max and w.shredUntil>0)
+    reset({1,2,3,4})
+    cast(k,x)
+    assert(k.guard==51 and target(y,false)==k)
+    cast(a,y)
+    assert(a.armorUntil==81)
+    effectsEnabled=true renderCombat()
+    assert(combat.sprites.Guard1.pic.Visible and combat.sprites.Armor2.pic.Visible)
+    effectsEnabled=false
+    local before=x.hp
+    cast(l,x)
+    for t=2,9 do tick=t combat.advance() combat.resolve() end
+    assert(before-x.hp==damage(l,x,.65,false,false)+damage(l,x,.72,false,false)+damage(l,x,.93,false,false))
+    w.hp=math.floor(w.max*.5)
+    w.dodge=1
+    h.energy=h.cost
+    launch(h)
+    assert(h.motion.victim==w)
+    before=w.hp
+    cast(h,w)
+    assert(before-w.hp==damage(h,w,2.75,false,false))
+    reset({5,6,7,4})
+    before=x.hp
+    cast(k,x)
+    assert(before-x.hp==damage(k,x,3.15,false,false,x.def*.75))
+    a.energy=a.cost
+    launch(a)
+    assert(a.motion.victim==y)
+    cast(a,y)
+    for t=2,9 do tick=t combat.advance() combat.resolve() end
+    assert(y.max-y.hp==damage(a,y,1.05,false,false)+damage(a,y,1.35,false,false))
+    -- 同一步旧盾抵伤，新盾下步才生效，治疗可救下致命目标。
+    k.hp=1
+    local d=damage(x,k,1,false,false)
+    hit(x,k,1)
+    combat.heal(k,d)
+    combat.record(k).shield=round(k.max*.10)
+    combat.resolve()
+    assert(k.hp==1 and k.shield>0)
+    reset({0,0,0,0})
+    for _,v in ipairs(party) do v.hp=0 end
+    k.hp,x.hp=1,1
+    k.progress,x.progress=2000-k.tempo,2000-x.tempo
+    for j=1,8 do step() end
+    assert(k.hp==0 and x.hp==0 and result.Verdict.Title=="平局","equal time KO")
+    effectsEnabled=initialFX
+    home()
+end
+    if sampleLevel==1 then testSkillTiming() end
+    testSkillRules()
+end
+-- 直接测试同一脚本的计算函数，额外检查技能与暴击不会穿透防御。
+local attacker={atk=100,critDmg=2}
+local defender={def=100}
+assert(damage(attacker,defender,1,false,false)==50,"Equal attack and defense")
+assert(damage(attacker,defender,3,true,false)==300,"Skill and crit order")
+assert(damage(attacker,defender,1,false,true)==33,"Temporary guard")
+assert(damage(attacker,{def=10000},1,false,false)==20,"Defense cap")
+assert(damage({atk=1},{def=10000},1,false,false)==1,"Minimum hit")
+for role,base in pairs(classStats) do
+    local r={"test",role,"R","","","标准"}
+    local sr={"test",role,"SR","","","标准"}
+    local a,b=attributes(r,1),attributes(sr,1)
+    for _,k in ipairs({"max","atk","def"}) do
+        assert(a[k]==base[k] and b[k]==math.floor(a[k]*106/100+.5),role.." grade "..k)
+    end
+    for _,k in ipairs({"speed","crit","critDmg","charge","dodge"}) do
+        assert(a[k]==b[k] and b[k]==base[k]/100,role.." secondary "..k)
+    end
+end
+for _,list in ipairs({heroes,soldiers}) do
+    for _,s in ipairs(list) do
+        local a,b=attributes(s,1),attributes(s,100000)
+        for _,k in ipairs({"max","atk","def"}) do
+            assert(b[k]==math.floor(a[k]*(1+99999*.02)^1.5+.5),s[1].." growth "..k)
+        end
+        for _,k in ipairs({"speed","crit","critDmg","charge","dodge"}) do
+            assert(a[k]==b[k],s[1].." fixed "..k)
+        end
+    end
+end
+specialties.test={speed=900,crit=100,critDmg=600,charge=900,dodge=100}
+local caps=attributes({"test","战士","R","","","test"},1)
+specialties.test=nil
+assert(caps.speed==3 and caps.crit==0.8 and caps.critDmg==3.5 and caps.charge==2.5 and caps.dodge==0.4)
+end
+local hud=root.CoastHUD
+local field=hud.Duel.Field
+local result=hud.Duel.Result
+local function click(button)
+  assert(button.Click and button.Click.fire,"Unbound button")()
+  drainLoad()
+end
+local function begin()
+  randomState=sampleSeed
+  click(hud.Entry.Fight)
+  for _,k in ipairs({"Stats","Score","Blue","Red","Effects","Pause","Back","Info","Feed"}) do assert(not field[k],k) end
+  assert(not hud.Exit.Visible and hud.Duel.Clock.Visible and hud.Duel.Speed.Visible)
+  testControls.inspect()
+  assert(hud.Duel.Sheet.Visible and hud.Duel.Shade.Visible)
+  local panel=hud.Duel.Sheet
+  local units={"凯亚 · 战士","安柏 · 射手","丽莎 · 法师","芭芭拉 · 辅助",
+               "西风骑士 · 护卫","千岩军 · 战士","女警卫 · 射手","冰铳重卫士 · 护卫"}
+  for i,unit in ipairs(units) do
+    assert(panel["Unit"..(i-1)].Title==unit,"Sheet class "..i)
+    assert(not field["State"..i].NameTag and not field["Pop"..i] and not field.Feed and not field.Info)
+  end
+  local index=({[1]=0,[100]=1,[10000]=2,[100000]=3})[sampleLevel]
+  click(panel["Level"..index])
+  assert(panel.AllyPet.Title:find("SR  派蒙   Lv.1   ·   最佳伙伴",1,true))
+  local factor=(1+(sampleLevel-1)*0.02)^1.5
+  local expected={
+    {"SR",1442,94,83,0.76,"8%","160%","86%","3%"},
+    {"SR",1018,95,46,0.96,"18%","165%","110%","10%"},
+    {"SR",848,141,34,0.58,"12%","175%","94%","4%"},
+    {"SR",1039,87,56,0.69,"5%","150%","144%","6%"},
+    {"R",1600,68,108,0.62,"4%","150%","120%","2%"},
+    {"R",1340,91,76,0.77,"9%","160%","68%","3%"},
+    {"R",930,96,42,0.88,"18%","175%","80%","8%"},
+    {"R",1540,78,96,0.56,"6%","150%","111%","1%"},
+  }
+  for i,row in ipairs(expected) do
+    assert(panel["Rank"..(i-1)].Title==row[1],"Rarity "..i)
+    for j=1,8 do
+      local v=panel["V"..i.."_"..j].Title
+      if j<=3 then assert(tonumber(v)==math.floor(row[j+1]*factor+0.5))
+      elseif j==4 then assert(tonumber(v)==row[j+1])
+      else assert(v==row[j+1]) end
+    end
+  end
+  click(panel.Apply)
+  assert(not panel.Visible and not hud.Duel.Shade.Visible)
+end
+local function frame(n)
+  for i=1,n do run.RenderStepped.frame(0.05) end
+end
+local function snapshot()
+  local lines={}
+  for i=1,8 do
+    local state=field["State"..i]
+    local hp,mp=state.HP,state.MP
+    local alive=state.Visible
+    if i<=4 then
+      local acting=false
+      for j=1,21 do acting=acting or field["Body"..i]["Basic"..j].Visible end
+      assert(field["Aura"..i].Visible==(alive and not acting),"dead FX")
+    end
+    assert(actors[i].body.Visible==alive,"Body and HP disagree")
+    if alive then
+      assert(hp.Size.x>=1 and hp.Size.x<=112 and hp.Position.x==2,"HP bounds")
+      if mp.Visible then assert(mp.Size.x<=112 and mp.Position.x==2,"MP bounds") end
+    end
+    lines[i]=table.concat({actors[i].name,alive and hp.Size.x or 0,alive and mp.Visible and mp.Size.x or 0},"|")
+  end
+  return table.concat(lines,"\n")
+end
+local function fresh()
+  assert(field.PetLeft.Visible and not field.PetRight.Visible)
+  assert(hud.Duel.Visible and not hud.Entry.Visible and not result.Visible,"Entry")
+  assert(hud.Duel.Clock.Title=="01:00" and hud.Duel.Speed.Caption.Title=="1 倍速","Clock or speed")
+  for i=1,8 do
+    local s=field["State"..i]
+    assert(s.Visible and s.HP.Size.x==112 and not s.MP.Visible,"Initial bars")
+  end
+end
+assert(core.hidden==1 and hud.Entry.Visible and not hud.Duel.Visible,"Home")
+for _,n in ipairs({"DefaultUIMain","TouchUIMain","LoadingUIMain"}) do assert(not root[n].Visible,n) end
+assert(not hud.Entry.Warm)
+testGate()
+actors.testTeam()
+actors.testAudio()
+testPets()
+testMirrors()
+testStory()
+local function only(parent,prefix,n)
+  local selected=nil
+  for k=1,n do
+    if parent[prefix..k].Visible then
+      assert(not selected,"Overlapping "..prefix)
+      selected=k
+    end
+  end
+  return assert(selected,"Empty "..prefix)
+end
+click(hud.Entry.Show)
+assert(not hud.Duel.Skip.Visible)
+hud.Duel.Skip.Click.fire() assert(not result.Visible)
+assert(not field.PetLeft.Visible and not field.PetRight.Visible)
+for t=0,95 do
+    for id=1,4 do
+        local b=field["Body"..id]
+        assert(b.Visible and b.Scale.x==1.6 and b.Position.y==381 and b.Position.x==640+(id-2.5)*304)
+        assert(only(b,"Idle",48)==1+(t+10*(id-1))%48)
+    end
+    run.RenderStepped.frame(1/24)
+end
+assert(only(field.Body1,"Idle",48)==1,"2 second loop")
+-- At 60 Hz no sequence frame may be skipped, including across the FX cycle.
+for t=0,1440 do
+    assert(only(field.Body4,"Idle",48)==1+(math.floor(t*24/60)+30)%48)
+    run.RenderStepped.frame(1/60)
+end
+testControls.home()
+begin()
+for t=0,47 do
+  for id=1,4 do
+    local body=field["Body"..id]
+    local fx=field["Aura"..id]
+    local beginAt=math.ceil(2000/actors[id].tempo)
+    local elapsed=t-beginAt
+    local acting=elapsed>=0 and elapsed<14
+    if t>=beginAt then
+      local turn=math.floor(t*actors[id].tempo/2000)
+      elapsed=t-math.ceil(turn*2000/actors[id].tempo)
+      acting=elapsed<14
+    end
+    assert(body.Scale.x==1)
+    if acting then
+      local k=only(body,"Basic",21)
+      assert(k==(elapsed<3 and 1+2*elapsed or (elapsed<7 and 7+elapsed-3 or 1+math.floor(elapsed*10/7+0.5))))
+      if id<4 then assert(only(body,"Gear",21)==k) end
+      assert(not fx.Visible and only(body,"Trail",21)==k)
+    else
+      local k=only(body,"Idle",48)
+      if t<beginAt then assert(k==1+(math.floor(t*24/20)+(id-1)*10)%48) end
+      if id<4 then assert(only(body,"Prop",48)==k) end
+      assert(fx.Visible and only(fx,"FX",24)==1+(math.floor(t*({15,20,20,15})[id]/20)+id*3)%24)
+    end
+  end
+  frame(1)
+end
+testControls.toggleEffects()
+frame(4)
+for id=1,4 do
+  assert(not field["Aura"..id].Visible)
+  for j=1,21 do assert(not field["Body"..id]["Trail"..j].Visible) end
+end
+frame(17)
+testControls.togglePause()
+testControls.toggleEffects()
+local freeze=only(field.Aura1,"FX",24)
+frame(12)
+assert(field.Aura1.Visible and freeze==only(field.Aura1,"FX",24))
+testControls.home()
+begin()
+fresh()
+while actors.getTick()<sampleTick and not result.Visible do frame(1) end
+local sample=snapshot()
+local feed=""
+local stamp=hud.Duel.Clock.Title
+local screen=result.Visible and "result" or "fighting"
+testControls.home()
+assert(hud.Entry.Visible and not hud.Duel.Visible,"Back")
+begin()
+fresh()
+frame(40)
+testControls.togglePause()
+local before=snapshot()
+testControls.inspect()
+click(hud.Duel.Sheet.Level3)
+click(hud.Duel.Sheet.Close)
+frame(100)
+assert(hud.Duel.Clock.Title=="00:58" and before==snapshot() and not field.Pause,"Pause")
+testControls.togglePause()
+local function finish(maxFrames)
+  local count=0
+  while not result.Visible and count<maxFrames do
+    frame(1)
+    count=count+1
+  end
+  assert(result.Visible and hud.Duel.Shade.Visible,"Did not finish")
+  return count,journal[#journal]
+end
+local frames1,one=finish(6000)
+local summary=result.Summary.Title
+local normalEnd=testControls.finalState()
+randomState=sampleSeed
+click(result.Retry)
+fresh()
+click(hud.Duel.Speed)
+assert(hud.Duel.Speed.Caption.Title=="2 倍速","Speed")
+local frames2,two=finish(3000)
+assert(one==two and summary==result.Summary.Title,"Outcome differs")
+assert(frames2==math.ceil((frames1+40)/2),"Speed ratio")
+assert(testControls.finalState()==normalEnd,"final states differ at double speed")
+for _,mode in ipairs(sampleLevel==1 and {"immediate","double","cast"} or {"immediate"}) do
+    randomState=sampleSeed
+    click(result.Retry)
+    fresh()
+    assert(hud.Duel.Skip.Visible)
+    if mode=="cast" then
+        for _=1,1000 do if testControls.inCast() then break end frame(1) end
+        assert(testControls.inCast(),"no ultimate to interrupt")
+        frame(4)
+    elseif mode=="double" then
+        click(hud.Duel.Speed)
+        frame(63)
+    end
+    local count=#journal
+    hud.Duel.Skip.Click.fire()
+    assert(#journal==count+1 and journal[#journal]==one and testControls.finalState()==normalEnd,"skip mismatch "..mode)
+    hud.Duel.Skip.Click.fire()
+    frame(2)
+    assert(#journal==count+1 and testControls.finalState()==normalEnd,"skip settled twice")
+end
+click(result.Home)
+assert(hud.Entry.Visible and not hud.Duel.Visible,"Home after results")
+-- No player-facing picker. Exercise the reserve through a fixture-only binding.
+assert(not hud.Formation and not hud.Entry.Team and hud.Entry.Show and hud.Entry.Fight)
+local specs={
+ {"西风骑士","护卫",1600},{"千岩军","战士",1340},{"幕府足轻","战士",1200},
+ {"巡林员","射手",960},{"女警卫","射手",930},{"削羽人","战士",1160},{"冰铳重卫士","护卫",1540}
+}
+local function checkLineup(ids)
+  local panel=hud.Duel.Sheet
+  testControls.inspect()
+  for i,k in ipairs(ids) do
+    local data=specs[k]
+    assert(actors[i].body.Visible and not field["Body"..i].Visible)
+    assert(not field["Aura"..i].Visible and not field["Bolt"..i])
+    assert(panel["Reserve"..(i-1)].Visible and not panel["Rank"..(i-1)].Visible)
+    assert(panel["Unit"..(i-1)].Title==data[1].." · "..data[2])
+    assert(tonumber(panel["V"..i.."_1"].Title)==math.floor(data[3]*(1+0.02*(sampleLevel-1))^1.5+0.5))
+  end
+  click(panel.Close)
+end
+testTroopAttack({0,0,0,0})
+for _,ids in ipairs({{1,2,4,5},{3,6,7,4}}) do
+  testTroopAttack(ids)
+  testLineup(ids)
+  click(hud.Entry.Show)
+  for i,k in ipairs(ids) do
+    assert(actors[i].body.Visible and actors[i].body.Scale.x==1.6)
+    assert(field["Card"..(i-1)].Reserve.Visible and not field["Card"..(i-1)].Text.Visible)
+  end
+  for t=0,48 do
+    for i,k in ipairs(ids) do
+      local b=actors[i].body
+      local f=1+(t+10*(i-1))%48
+      assert(only(b,"Idle",48)==f and only(b,"Prop",48)==f)
+      local path="sandboxId://Battle/Troops/U"..k
+      assert(b["Idle"..f].Icon==path.."Body_"..f..".png")
+      assert(b["Prop"..f].Icon==path.."Weapon_"..f..".png")
+      if k==7 then
+        local q=only(b,"FX",24)
+        local fx=b["FX"..q]
+        assert(q==1+math.floor(t/2)%24 and fx.Icon==path.."FX_"..q..".png")
+        local troopTips={[7]={{272,136},{273,137},{274,137},{275,138},{275,138},{276,139},{277,140},{277,140},{278,141},{278,142},{279,142},{279,143},{279,143},{280,144},{280,144},{280,144},{280,145},{279,145},{279,145},{279,145},{278,145},{278,145},{278,144},{277,144},{276,144},{276,143},{275,143},{274,142},{274,141},{273,141},{272,140},{272,139},{271,139},{270,138},{270,138},{270,137},{269,137},{269,136},{269,136},{269,135},{269,135},{269,135},{269,135},{270,135},{270,135},{271,135},{271,136},{272,136}}}
+        assert(fx.Position.x==math.floor(troopTips[7][f][1]*168/320+.5) and fx.Position.y==math.floor(troopTips[7][f][2]*168/320+.5))
+      else assert(not b.FX1) end
+    end
+    run.RenderStepped.frame(1/24)
+  end
+  testControls.toggleEffects()
+  if field.Recruit7.Visible then
+    for n=1,24 do assert(not field.Recruit7["FX"..n].Visible) end
+  end
+  testControls.toggleEffects()
+  if field.Recruit7.Visible then assert(only(field.Recruit7,"FX",24)==1) end
+  testControls.home()
+  randomState=sampleSeed
+  click(hud.Entry.Fight)
+  fresh()
+  checkLineup(ids)
+  testControls.inspect()
+  click(hud.Duel.Sheet.Apply)
+  finish(6000)
+  click(result.Retry)
+  checkLineup(ids)
+  frame(27)
+  testControls.home()
+end
+testReserveSkills()
+testLineup({0,0,0,0})
+randomState=sampleSeed
+click(hud.Entry.Fight)
+for id=1,7 do assert(not field["Recruit"..id].Visible and not field["Shot"..id]) end
+for i=1,4 do
+  assert(field["Body"..i].Visible and field["Aura"..i].Visible)
+  assert(hud.Duel.Sheet["Rank"..(i-1)].Visible and not hud.Duel.Sheet["Reserve"..(i-1)].Visible)
+end
+testControls.home()
+click(hud.Exit)
+assert(core.exit,"Exit callback")
+return table.concat({one,summary,frames1+40,frames2,stamp,screen,feed,sample},"\n")

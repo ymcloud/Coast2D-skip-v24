@@ -1,0 +1,7 @@
+18001;Exit
+18004;Entry
+18009;Duel
+18658;Guild
+18667;Story
+18714;Viewport
+18715;Coast

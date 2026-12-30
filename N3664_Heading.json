@@ -1,0 +1,145 @@
+{
+  "ClassID": 151,
+  "ClassType": "UITextLabel",
+  "attribute": [],
+  "flags": 0,
+  "reflex": [
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Name": "Heading"
+    },
+    {
+      "LayoutHRelation": 0
+    },
+    {
+      "LayoutVRelation": 0
+    },
+    {
+      "Pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "HRelationLength": 0
+    },
+    {
+      "VRelationLength": -167
+    },
+    {
+      "Size": [
+        356,
+        62
+      ]
+    },
+    {
+      "Visible": true
+    },
+    {
+      "Scale": [
+        1,
+        1
+      ]
+    },
+    {
+      "LayoutSizeRelation": 0
+    },
+    {
+      "WidthRelationLength": 10000000
+    },
+    {
+      "HeightRelationLength": 10000000
+    },
+    {
+      "Active": true
+    },
+    {
+      "Grayed": false
+    },
+    {
+      "Locked": false
+    },
+    {
+      "Rotation": 0
+    },
+    {
+      "LineSize": 0
+    },
+    {
+      "RenderIndex": 2
+    },
+    {
+      "ClickPass": true
+    },
+    {
+      "LineColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "IsTouchEventBlocked": false
+    },
+    {
+      "Title": "故事模式"
+    },
+    {
+      "TitleColor": [
+        255,
+        255,
+        248,
+        255
+      ]
+    },
+    {
+      "FillColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "TextHAlignment": 0
+    },
+    {
+      "TextVAlignment": 1
+    },
+    {
+      "IsAutoSize": 3
+    },
+    {
+      "FontSize": 43
+    },
+    {
+      "AutoTranslator": false
+    },
+    {
+      "Alpha": 1
+    }
+  ],
+  "NodeId": "18671",
+  "realNodeName": "Heading"
+}

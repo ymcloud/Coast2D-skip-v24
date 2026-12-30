@@ -1,0 +1,191 @@
+{
+  "ClassID": 621,
+  "ClassType": "Actor2D",
+  "NodeId": "16140",
+  "attribute": [],
+  "flags": 0,
+  "realNodeName": "PlayerActorTemplate2D",
+  "reflex": [
+    {
+      "Name": "PlayerActorTemplate2D"
+    },
+    {
+      "Tag": 0
+    },
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "LocalPosition": [
+        0,
+        0
+      ]
+    },
+    {
+      "LocalScale": [
+        1,
+        1
+      ]
+    },
+    {
+      "LocalRotation": 0
+    },
+    {
+      "Visible": false
+    },
+    {
+      "Order": 0
+    },
+    {
+      "GlobalOrder": 0
+    },
+    {
+      "YSortEnabled": false
+    },
+    {
+      "Size": [
+        48,
+        48
+      ]
+    },
+    {
+      "Center": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "TextureId": "sandboxSysId://blocks/player.png"
+    },
+    {
+      "Color": [
+        255,
+        255,
+        255,
+        255
+      ]
+    },
+    {
+      "EnableGravity": false
+    },
+    {
+      "Anchored": true
+    },
+    {
+      "Gravity": -980
+    },
+    {
+      "Density": 10
+    },
+    {
+      "Restitution": 0
+    },
+    {
+      "Friction": 0.1000000014901161
+    },
+    {
+      "Velocity": [
+        0,
+        0
+      ]
+    },
+    {
+      "AngleVelocity": 0
+    },
+    {
+      "CanCollide": false
+    },
+    {
+      "CanTouch": false
+    },
+    {
+      "GroupID": 0
+    },
+    {
+      "EnablePhysics": true
+    },
+    {
+      "EnableCCD": false
+    },
+    {
+      "PhysXType": 0
+    },
+    {
+      "SrcSize": [
+        128,
+        128
+      ]
+    },
+    {
+      "FlippedX": false
+    },
+    {
+      "FlippedY": false
+    },
+    {
+      "FixedRotation": true
+    },
+    {
+      "LinearDamping": 0
+    },
+    {
+      "AngularDamping": 0
+    },
+    {
+      "BlendMode": 0
+    },
+    {
+      "StretchEnabled": true
+    },
+    {
+      "TextureRect": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "IgnoreStreamSync": false
+    },
+    {
+      "UVWrapMode": 0
+    },
+    {
+      "JumpPower": 600
+    },
+    {
+      "MoveSpeed": 400
+    },
+    {
+      "UserId": 0
+    },
+    {
+      "SlopeLimit": 75
+    },
+    {
+      "AutoFlipped": true
+    },
+    {
+      "AutoPlayDefaultAnim": false
+    }
+  ]
+}

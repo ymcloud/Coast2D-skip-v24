@@ -1,0 +1,9 @@
+18010;Sea
+18011;Field
+18013;ClockPlate
+18014;Clock
+18015;Speed
+18521;Shade
+18522;Result
+18531;Sheet
+18711;Skip

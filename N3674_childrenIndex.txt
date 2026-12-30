@@ -1,0 +1,5 @@
+18686;Caption
+18687;World
+18688;Gate
+18689;Lock
+18690;Skin

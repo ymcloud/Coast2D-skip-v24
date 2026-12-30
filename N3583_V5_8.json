@@ -1,0 +1,145 @@
+{
+  "ClassID": 151,
+  "ClassType": "UITextLabel",
+  "attribute": [],
+  "flags": 0,
+  "reflex": [
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Name": "V5_8"
+    },
+    {
+      "LayoutHRelation": 1
+    },
+    {
+      "LayoutVRelation": 1
+    },
+    {
+      "Pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "HRelationLength": 474
+    },
+    {
+      "VRelationLength": 28
+    },
+    {
+      "Size": [
+        98,
+        39
+      ]
+    },
+    {
+      "Visible": true
+    },
+    {
+      "Scale": [
+        1,
+        1
+      ]
+    },
+    {
+      "LayoutSizeRelation": 0
+    },
+    {
+      "WidthRelationLength": 10000000
+    },
+    {
+      "HeightRelationLength": 10000000
+    },
+    {
+      "Active": true
+    },
+    {
+      "Grayed": false
+    },
+    {
+      "Locked": false
+    },
+    {
+      "Rotation": 0
+    },
+    {
+      "LineSize": 0
+    },
+    {
+      "RenderIndex": 2
+    },
+    {
+      "ClickPass": true
+    },
+    {
+      "LineColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "IsTouchEventBlocked": false
+    },
+    {
+      "Title": ""
+    },
+    {
+      "TitleColor": [
+        255,
+        255,
+        248,
+        255
+      ]
+    },
+    {
+      "FillColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "TextHAlignment": 1
+    },
+    {
+      "TextVAlignment": 1
+    },
+    {
+      "IsAutoSize": 3
+    },
+    {
+      "FontSize": 20
+    },
+    {
+      "AutoTranslator": false
+    },
+    {
+      "Alpha": 1
+    }
+  ],
+  "NodeId": "18599",
+  "realNodeName": "V5_8"
+}

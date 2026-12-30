@@ -1,0 +1,5 @@
+26;Camera
+11070;SpawnLocation1
+11072;Environment
+11696;Cube
+15875;Canvas

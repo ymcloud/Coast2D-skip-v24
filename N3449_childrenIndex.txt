@@ -1,0 +1,4 @@
+18505;HealthTrack
+18506;EnergyTrack
+18507;HP
+18508;MP

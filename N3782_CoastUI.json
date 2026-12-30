@@ -1,0 +1,43 @@
+{
+  "ClassID": 85,
+  "ClassType": "LocalScript",
+  "attribute": [],
+  "flags": 0,
+  "reflex": [
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Name": "CoastUI"
+    },
+    {
+      "Scriptid": 0
+    },
+    {
+      "Mode": 1
+    },
+    {
+      "Luafile": ""
+    }
+  ],
+  "NodeId": "18003",
+  "realNodeName": "CoastUI"
+}

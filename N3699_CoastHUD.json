@@ -1,0 +1,49 @@
+{
+  "ClassID": 149,
+  "ClassType": "UIRoot",
+  "NodeId": "18000",
+  "attribute": [],
+  "flags": 0,
+  "realNodeName": "CoastHUD",
+  "reflex": [
+    {
+      "Name": "CoastHUD"
+    },
+    {
+      "Tag": 0
+    },
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Visible": true
+    },
+    {
+      "RenderIndex": 100
+    },
+    {
+      "Locked": false
+    },
+    {
+      "Alpha": 1
+    }
+  ]
+}

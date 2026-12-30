@@ -1,0 +1,56 @@
+{
+	"ClassID": 591,
+	"ClassType": "Canvas",
+	"NodeId": "15875",
+	"attribute": [
+	],
+	"flags": 0,
+	"realNodeName": "Canvas",
+	"reflex": [
+		{
+			"Name": "Canvas" 
+		},
+		{
+			"Tag": 0 
+		},
+		{
+			"Enabled": true 
+		},
+		{
+			"SyncMode": 0 
+		},
+		{
+			"LocalSyncFlag": 0 
+		},
+		{
+			"ResourceDynamicLoad": false 
+		},
+		{
+			"IgnoreSafeMode": false 
+		},
+		{
+			"ResourceLoadMode": 0 
+		},
+		{
+			"Labels": [
+			] 
+		},
+		{
+			"TextureId": "sandboxSysId:\/\/ui\/white.png" 
+		},
+		{
+			"ShowGridLine": true 
+		},
+		{
+			"Color": [
+				48,
+				48,
+				48,
+				255 
+			] 
+		},
+		{
+			"Visible": false 
+		} 
+	] 
+} 

@@ -1,0 +1,4 @@
+18413;HealthTrack
+18414;EnergyTrack
+18415;HP
+18416;MP
