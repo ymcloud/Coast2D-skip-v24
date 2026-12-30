@@ -103,7 +103,7 @@
       "IsTouchEventBlocked": false
     },
     {
-      "Title": "进入副本"
+      "Title": "开始挑战"
     },
     {
       "TitleColor": [
@@ -154,6 +154,6 @@
       ]
     }
   ],
-  "NodeId": "18703",
+  "NodeId": "18611",
   "realNodeName": "Caption"
 }

@@ -29,6 +29,11 @@ SandboxNode={new=function(kind,parent)
   if kind=="AssetObject" then return {} end
   assert(kind=="UIImage" or kind=="UIPanel" or kind=="UITextLabel" or kind=="UIButton",kind)
   local obj=node(kind,true)
+  function obj:Destroy()
+    assert(not self.Visible and not self.destroyed and parent[self.Name]==self)
+    self.destroyed=true
+    parent[self.Name]=nil
+  end
   return setmetatable(obj,{__index=methods,__newindex=function(t,key,value)
     if key=="Name" then
       assert(not parent[value],"Duplicate image "..value)
@@ -40,6 +45,13 @@ end}
 local root=node("PlayerGui",true)
 local run={RenderStepped={Connect=function(self,fn) self.frame=fn end}}
 local core={HideCoreUi=function(self,mode) self.hidden=mode end,ExitGame=function(self) self.exit=true end}
+core.saves,core.writes={},0
+function core:GetGameData(k) return self.saves[k] or 0 end
+function core:SetGameData(k,n)
+    if self.failSave then return false end
+    self.saves[k]=n
+    self.writes=self.writes+1
+end
 local player=node("Player",true)
 player.PlayerGui=root
 player.UserId,player.Nickname=42,"晨风"
@@ -111,33 +123,6 @@ local testLineup,testReserveSkills,testTroopAttack,testGate,drainLoad
 local actors,defaultEnemies,testMirrors,testPets,testStory
 do
 -- GAME
--- Offline controls for exercising pause, VFX and level changes without shipping battle buttons.
-function testControls.toggleEffects()
-    if loading then return end
-    local carry=remainder
-    if combat.queue then remainder=0 end
-    effectsEnabled=not effectsEnabled
-    for _,a in ipairs(party) do
-        if a.pose and a.hp>0 and (not combat.queue or combat.queue[1]~=a) then layers(a,a.drawX,a.drawY) end
-    end
-    renderCombat()
-    remainder=carry
-    if combat.queue then combat.showFrame() end
-end
-function testControls.inspect()
-    if not active then return end
-    if story.saved then return end
-    showLevel(level)
-    combat.sound.pause(true)
-    shade.Visible=true
-    sheet.Visible=true
-end
-function testControls.togglePause()
-    if not active then return end
-    paused=not paused
-    combat.sound.pause(paused or sheet.Visible)
-    print("[Battle] pause "..tostring(paused).." "..tick)
-end
 testControls.home=home
 function testControls.finalState()
     assert(not active and result.Visible and shade.Visible and not combat.skip.Visible and not speed.Visible)
@@ -215,23 +200,95 @@ do
         end end
         assert(g.current.s==heroes[1] and details.Visible and details.Skill.Title==heroes[1][4])
         assert(details.Value1.Title==tostring(attributes(heroes[1],1).max))
-        assert(page.Stage.Pose.Icon=="sandboxId://Battle/Idle/Kaeya_1.png" and page.Stage.Gear.Visible)
+        assert(g.idle.pose[1].Icon=="sandboxId://Battle/Idle/Kaeya_1.png" and g.idle.gear[1].Visible)
+        -- 真实故障是同一个节点重复写 Icon 后，旧纹理迟到。逐帧检查节点归属和路径。
+        local function verifyDisplay()
+            local d,r=g.idle,g.current
+            if not page.Stage.Visible then return end
+            assert(d.owner==r and d.group.Visible and not d.group.destroyed)
+            assert(page.Info.Hero.Title==r.s[1])
+            if not r.owned then
+                assert(not d.row and d.portrait.Icon=="sandboxId://Story/Gallery/"..r.key..".png")
+                return
+            end
+            assert(d.row==r and d.pose.shown)
+            for _,track in ipairs({d.pose,d.gear,d.aura}) do
+                if track.shown then
+                    local tex=track[track.index]
+                    assert(tex.Visible and tex.Icon:find("/"..r.key.."_",1,true),tex.Icon)
+                end
+            end
+        end
         local function drag(x,y,x2)
             local q=page.Swipe
             q.TouchBegin.fire(q,0,{x=x,y=y})
             q.TouchMove.fire(q,0,{x=x2,y=y})
             q.TouchEnd.fire(q,0,{x=x2,y=y})
-            for n=1,22 do run.RenderStepped.frame(.033) end
+            for n=1,22 do run.RenderStepped.frame(.033) verifyDisplay() end
         end
+        assert(g.opacity==0)
+        g.update(.08)
+        assert(g.opacity>0 and g.opacity<1 and g.idle.pose[g.idle.pose.index].Alpha==g.idle.aura[g.idle.aura.index].Alpha)
+        g.update(.15)
+        assert(g.opacity==1)
+        local swipe=page.Swipe
+        swipe.TouchBegin.fire(swipe,0,{x=400,y=302})
+        swipe.TouchMove.fire(swipe,0,{x=290,y=302})
+        assert(g.opacity<1 and g.current.s==heroes[1])
+        swipe.TouchEnd.fire(swipe,0,{x=400,y=302})
+        -- 先跑满凯亚的 48 帧，再让安柏首帧延迟，模拟连点和迟到的旧资源。
+        for i=1,54 do g.update(.033) end
+        local function tapNext()
+            local p={x=777,y=630}
+            swipe.TouchBegin.fire(swipe,0,p)
+            swipe.TouchEnd.fire(swipe,0,p)
+        end
+        local kaeya=g.idle.group
+        local path="sandboxId://Battle/Prop/Amber_1.png"
+        local status=cache[path]
+        holdAsset="sandboxId://Battle/Idle/Amber_3.png"
+        cache[path]=3
+        tapNext()
+        for i=1,18 do
+            g.update(1/60)
+            if g.idle.gear[1] then g.idle.gear[1].ResourceSize=Vector2.new(320,320) end
+            verifyDisplay()
+        end
+        local waiting=g.idle.group
+        assert(not kaeya.Visible and g.current.key=="Amber" and waiting~=kaeya and page.Stage.Visible)
+        assert(g.idle.gear[1]==g.idle.first[path] and g.idle.gear[1].Visible and g.idle.pose[1].Visible)
+        for i=1,105 do
+            g.update(1/60)
+            verifyDisplay()
+            assert(g.idle.pose[1].Visible and g.idle.gear[1].Visible and not g.idle.bank.ready)
+        end
+        assert(#callbacks==1 and requests[holdAsset]==1)
+        tapNext()
+        for i=1,20 do g.update(1/60) verifyDisplay() end
+        cache[holdAsset]=1
+        callbacks[1](holdAsset,1)
+        callbacks,holdAsset={},nil
+        verifyDisplay()
+        cache[path]=status
+        assert(not waiting.Visible and g.current.key=="Lisa" and page.Stage.Visible)
+        for i=1,3 do
+            drag(503,630,640)
+            assert(g.current.key=="Amber" and g.idle.group==waiting)
+            drag(503,630,640)
+            assert(g.current.key=="Kaeya")
+            if i<3 then drag(640,630,503) drag(640,630,503) end
+        end
+        local soundCount=feedback.voices[1].starts+feedback.voices[2].starts
         drag(400,302,139)
+        assert(g.opacity==1 and feedback.voices[1].starts+feedback.voices[2].starts==soundCount and not feedback.star.Visible)
         assert(g.current.s==heroes[2] and details.Skill.Title=="箭雨" and not page.Info.Status.Visible)
         drag(640,630,503)
         assert(g.current.s==heroes[3])
         drag(777,630,777)
-        assert(g.current.s==heroes[4] and not page.Stage.Gear.Visible)
+        assert(g.current.s==heroes[4] and not g.idle.gear[1])
         drag(777,630,777)
         assert(g.current.s==soldiers[1] and not details.Visible and page.Info.Locked.Visible)
-        assert(not page.Stage.Pose.Visible and page.Stage.Pose.Icon=="" and page.Stage.Mount.Visible)
+        assert(not g.idle.pose[1] and g.idle.group.Mount.Visible)
         assert(details.Skill.Title=="" and details.Cost.Title=="" and details.Value1.Title=="")
         assert(not g.idle.row and details.ElementName.Title=="" and details.ElementIcon.Icon=="")
         for i=1,8 do
@@ -270,14 +327,21 @@ do
         guild.members.owned.U7=true
         g.link.Open.Click.fire()
         assert(g.current.s==soldiers[7] and details.Visible and details.Skill.Title=="霜甲压制")
-        assert(page.Stage.Gear.Visible and page.Stage.Aura.Visible)
+        assert(g.idle.gear[1].Visible and g.idle.aura[1].Visible)
         guild.members.owned.U7=nil
         g.root.Back.Click.fire()
         g.link.Open.Click.fire()
-        assert(not details.Visible and not page.Stage.Aura.Visible and details.Skill.Title=="")
+        assert(not details.Visible and not g.idle.aura[1] and details.Skill.Title=="")
         g.root.Back.Click.fire()
     end
-    g.link.Open.Click.fire()
+    local function taps() return feedback.voices[1].starts+feedback.voices[2].starts end
+    local start,tally=g.link.Scale.x,taps()
+    local btn=g.link.Open
+    btn.TouchBegin.fire(btn,0,{x=100,y=310})
+    assert(g.link.Scale.x<start and taps()==tally)
+    btn.TouchEnd.fire(btn,0,{x=100,y=310})
+    btn.Click.fire()
+    assert(taps()==tally+1 and feedback.star.Visible)
     checkGallery()
     -- 全图鉴只在本地测试临时解锁。检查独立时钟、分层同步、属性等级及返回清理。
     local function testGalleryIdle()
@@ -314,6 +378,12 @@ do
             assert(details.ElementIcon.Icon=="sandboxId://Story/Gallery/"..files[j]..".png")
             assert(details.Profession.Title==r.s[2] and not r.level)
             assert(details.Value1.Title==tostring(attributes(r.s,1).max))
+            for turn=1,160 do
+                if t.bank.ready and t.bound==48 then break end
+                assert(t.pose[1].Visible and page.Stage.Visible)
+                run.RenderStepped.frame(1/60)
+            end
+            assert(t.bank.ready and t.bound==48)
             local seen={}
             for f=1,49 do
                 local k=(f-1)%48+1
@@ -334,10 +404,11 @@ do
                 run.RenderStepped.frame(0)
                 check(t.pose,3) check(t.gear,3)
             end
+            local group,tracks=t.group,{t.pose,t.gear,t.aura}
             g.root.Back.Click.fire()
-            assert(not t.row and tick==before)
-            for _,track in ipairs({t.pose,t.gear,t.aura}) do
-                for _,q in ipairs(track) do assert(not q.Visible and q.Icon=="") end
+            assert(not t.row and not t.group and not group.Visible and tick==before and #t.recent<=2)
+            for _,track in ipairs(tracks) do
+                for _,q in ipairs(track) do assert(not q.Visible and q.Icon~="") end
             end
         end
         for i=1,7 do guild.members.owned["U"..i]=nil end
@@ -345,12 +416,15 @@ do
         g.current=nil
     end
     testGalleryIdle()
-    assert(not next(requests))
+    for path in pairs(requests) do assert(not path:find("_1.png",1,true)) end
+    requests={}
 end
 -- Isolate the cold battle loader after checking the main cache.
 for path in pairs(cache) do if path:find("sandboxId://Battle/",1,true)==1 then cache[path]=nil end end
 actors=party
 actors.getTick=function() return tick end
+actors.getRarity=function(i) return roster[i][3] end
+actors.setTestLevel=function(lv) level=lv end
 assert(#party==8 and #heroes==4 and #soldiers==7)
 for side,pet in pairs({[1]=field.PetLeft,[-1]=field.PetRight}) do
     assert(pet.Scale.x==side and pet.Scale.y==1 and not pet.Visible)
@@ -396,7 +470,7 @@ local function testViewport()
             assert(ok,tostring(w).."x"..h.." "..msg)
         end
         local function rect(n,obj,l,t,r,b)
-            local p,k=obj.Position,obj.Scale.x
+            local p,k=obj.Position,obj.Scale and obj.Scale.x or 1
             local a={p.x+l*k,p.y+t*k,p.x+r*k,p.y+b*k}
             check(n.." outside screen",a[1]>=0 and a[2]>=0 and a[3]<=w and a[4]<=h and k>0)
             return a
@@ -420,8 +494,8 @@ local function testViewport()
         local left=rect("profile",profile,-8,0,342,245)
         apart("home header",left,quit)
         apart("home buttons",left,rect("fight/show",entry,-146,-59,146,123))
-        local tabs=rect("maps",view.Nav,-8,0,w/h<1.18 and 797 or 390,w/h<1.18 and 210 or 420)
-        local back=rect("back",view.Bottom,-10,-80,230,8)
+        local tabs=rect("maps",view.Nav,-98,-48,98,48)
+        local back=rect("back",story.back,-.5*story.back.Size.x,-.5*story.back.Size.y,.5*story.back.Size.x,.5*story.back.Size.y)
         local action=rect("action",view.Action,-542,-116,5,4)
         local a=rect("port",view.Pin1,-117,-116,117,116)
         local b=rect("ruin",view.Pin2,-117,-116,117,116)
@@ -435,7 +509,6 @@ local function testViewport()
         apart("nav and back",tabs,back)
         apart("nav and action",tabs,action)
         rect("field",field,-639,-356,639,356)
-        rect("sheet",sheet,-570,-313,570,313)
         rect("result",result,-258,-133,258,133)
         check("selection changed",story.map==1 and story.stage==2)
     end
@@ -568,20 +641,212 @@ testStory=function()
     assert(d.pos==4 and not view.Visible)
     clickCard(4)
     assert(view.Visible and not d.root.Visible and story.map==1 and story.stage==1)
-    assert(view.Nav.Map1.World.Title=="提瓦特" and not view.Nav.Map2.Visible)
+    assert(not view.Country1 and not story.cards and story.badges[4].text.Title=="01 蒙德" and view.Action.Visible)
+    local surface=view.MapSwipe
+    local function point(n)
+        local panel=n and view["Pin"..n] or view.Action
+        if n then return panel.Position end
+        return Vector2.new(panel.Position.x-145*panel.Scale.x,panel.Position.y-56*panel.Scale.y)
+    end
+    local function touch(p,x,y)
+        local dest=Vector2.new(p.x+x,p.y+y)
+        surface.TouchBegin.fire(surface,0,p)
+        surface.TouchMove.fire(surface,0,dest)
+        surface.TouchEnd.fire(surface,0,dest)
+    end
+    local function tap(n) touch(point(n),0,0) end
+    local function swipe(id,right,p)
+        local prev=story.map
+        local tally=feedback.voices[1].starts+feedback.voices[2].starts
+        touch(p or story.badges[4].icon.Position,story.rail.stride*(right and .93 or -.93),0)
+        assert(not loading and story.fade.id==id and prev==story.map)
+        assert(feedback.voices[1].starts+feedback.voices[2].starts==tally)
+        frames(4)
+        assert(story.map==prev and view.Landscape.Alpha<1 and view.Landscape.Alpha>0)
+        assert(view.Pin1.Pick.Skin.Alpha==view.Landscape.Alpha and view.Pin1.State.Alpha==view.Landscape.Alpha and view.Pin2.Star2.Alpha==view.Landscape.Alpha)
+        tap()
+        assert(not loading)
+        frames(7)
+        assert(view.Pin1.Visible==story.available(story.maps[id]) and view.Action.Visible and story.map==id)
+        assert(view.Landscape.Alpha==view.Pin1.Pick.Skin.Alpha and view.Landscape.Alpha<1)
+        assert(view.Landscape.Icon==story.maps[id].art and view.Action.World.Title:find(story.maps[id].name,1,true))
+        frames(12)
+        assert(not story.fade and view.Landscape.Alpha==1)
+    end
+    for _,wh in ipairs(resolutions) do
+        hud.Viewport.Size=Vector2.new(wh[1],wh[2])
+        frames(1)
+        assert(surface.Size.x==wh[1] and surface.Size.y==wh[2])
+        local edge=story.back.Position.x+story.back.Size.x*.5
+        local count=0
+        for i,b in ipairs(story.badges) do
+            if b.icon.Visible then
+                count=count+1
+                local target=story.targets[count]
+                assert(target.region==b.id and b.text.Title==string.format("%02d ",story.maps[b.id].ordinal)..story.maps[b.id].name)
+                assert(b.progress.Visible and b.progress.Title=="0%")
+                assert(b.lock.Visible==(b.id~=1) and b.icon.Grayed==(b.id~=1))
+                assert(b.icon.Size.x>story.rail.stride*.76)
+                assert(target.x-target.rx>=edge-.01 and target.y>=target.ry)
+                edge=target.x+target.rx
+                assert(edge<=view.Nav.Position.x-98*view.Nav.Scale.x)
+                assert(target.y+target.ry<point(2).y-108*view.Pin2.Scale.x)
+            end
+        end
+        assert(count==story.rail.count and (count==3 or count==5))
+        touch(story.back.Position,0,0)
+        assert(not story.drag and not story.fade)
+        touch(point(1),24,130)
+        touch(point(),-math.max(9,.032*math.min(wh[1],wh[2])),0)
+        assert(story.map==1 and not story.fade and not loading)
+        tap(2) assert(story.stage==2)
+        tap(1) assert(story.stage==1)
+    end
+    for i=1,7 do
+        local b=story.badges[5]
+        local id=b.id
+        touch(b.icon.Position,0,0)
+        assert(story.fade.id==id)
+        frames(24)
+        assert(story.map==id and story.stage==1 and view.Landscape.Icon==story.maps[id].art)
+        local selected=story.badges[4]
+        assert(selected.id==id and selected.icon.Size.x>b.icon.Size.x)
+        touch(selected.text.Position,0,0)
+        assert(not story.fade and not loading)
+    end
+    touch(story.badges[4].icon.Position,-story.rail.stride*2,0)
+    frames(24)
+    assert(story.map==4)
+    touch(story.badges[4].icon.Position,story.rail.stride*2,0)
+    frames(24)
+    assert(story.map==1)
+    do
+        local g=story.groups[1]
+        local base=#story.maps
+        for i=8,1000 do
+            local id=base+i
+            g[i]=id
+            story.maps[id]={name="副本"..i,world=1,chapter=i,minLevel=1,
+                badge=story.maps[3].badge,art=story.maps[3].art,stages=story.maps[3].stages}
+        end
+        story.refreshProgress()
+        story.select(1,1)
+        local r=story.rail
+        assert(r.track.Visible and #story.badges==7)
+        for _,i in ipairs({800,1000,1}) do
+            touch(Vector2.new(r.left,r.y),r.width*(i-1)/999,0)
+            frames(24)
+            assert(story.ordinal==i and story.map==g[i] and story.badges[4].id==g[i])
+            assert(#story.targets==(i==1 and 8 or 6) and #story.badges==7)
+            assert(story.badges[4].text.Title:find(string.format("%02d ",i),1,true)==1)
+        end
+        for i=1000,8,-1 do g[i]=nil story.maps[base+i]=nil end
+        story.refreshProgress()
+        story.select(1,1)
+        assert(not r.track.Visible)
+    end
+    -- 预览不放行，直接调用开战也不能绕过。零星通关后才开放下一副本。
+    assert(not view.Route and not view.Pin1.Lock.Visible and view.Pin1.State.Title=="待挑战")
+    assert(view.Pin2.Lock.Visible and view.Pin2.State.Title=="未解锁")
+    touch(point(1),-story.row.step*.75,0)
+    frames(15)
+    assert(story.stage==2 and story.map==1 and not story.fade and view.Action.Stage.Title=="先通关 1-1")
+    tap()
+    story.enter(1,2)
+    assert(not loading and not story.saved)
+    touch(Vector2.new(surface.Size.x*.5,story.row.y),story.row.step*.65,0)
+    frames(15)
+    assert(story.stage==1 and not loading and not story.fade)
+    do
+        local m=story.maps[1]
+        for i=3,1000 do
+            m.stages[i]={name="测试"..i,saveId="test"..i,enemies=m.stages[1].enemies}
+        end
+        story.refreshProgress()
+        story.select(1,1)
+        local row=story.row
+        assert(row.jump and #row.slots==7)
+        for _,i in ipairs({800,1000,1}) do
+            touch(Vector2.new(row.left,row.trackY),row.width*(i-1)/999,0)
+            frames(15)
+            assert(story.stage==i and story.map==1 and not loading and #story.targets<=13)
+            local found=false
+            for _,c in ipairs(row.slots) do
+                if c.root.Visible and c.index==i then
+                    assert(c.text.Title:find("1-"..i.." ",1,true) and c.lock.Visible==(i>1))
+                    found=true
+                end
+            end
+            assert(found)
+        end
+        touch(point(1),-row.step*2,0)
+        frames(15)
+        assert(story.stage==3 and story.map==1 and not loading)
+        for i=1000,3,-1 do m.stages[i]=nil end
+        story.refreshProgress()
+        story.select(1,1)
+        assert(not row.track.Visible and not view.Pin3.Visible)
+    end
+    swipe(3,false)
+    assert(not view.Route and not view.Pin1.Visible and not view.Pin2.Visible)
+    assert(view.Action.Stage.Title=="先通关蒙德" and story.badges[4].lock.Visible)
+    tap()
+    story.enter(3,2)
+    assert(not loading and not story.saved)
+    local firstMap=story.maps[1]
+    firstMap.stages[1].paid=4
+    story.refreshProgress()
+    assert(not story.available(story.maps[3]) and firstMap.percent==50)
+    firstMap.stages[1].paid=1
+    firstMap.stages[2].paid=1
+    story.refreshProgress()
+    story.select(3,1)
+    assert(story.available(story.maps[3]) and not story.available(story.maps[4]))
+    assert(firstMap.complete and firstMap.percent==0 and not story.badges[4].lock.Visible)
+    assert(story.totals[1].earned==0 and story.totals[1].max==42)
+    assert(view.Pin1.Visible and view.Pin2.Visible and not view.Route)
+    for _,id in ipairs(story.groups[1]) do
+        for _,stage in ipairs(story.maps[id].stages) do stage.paid=4 end
+    end
+    story.refreshProgress()
+    story.select(1,1)
+    assert(story.totals[1].earned==42 and story.badges[4].progress.Title=="100%")
+    local ids={}
+    for i=2,7 do
+        swipe(i+1,false)
+        local map=story.maps[story.map]
+        assert(map.chapter==i and map.world==1 and #map.stages==2)
+        for _,s in ipairs(map.stages) do assert(not ids[s.saveId]) ids[s.saveId]=true end
+        tap(2)
+        assert(story.stage==2 and view.Action.Stage.Title:find(map.stages[2].name,1,true))
+    end
+    swipe(1,false)
+    assert(story.stage==1)
+    swipe(8,true)
+    assert(story.stage==2)
+    swipe(1,false)
+    for _,id in ipairs(story.groups[1]) do
+        for _,stage in ipairs(story.maps[id].stages) do stage.paid=nil end
+    end
+    story.refreshProgress()
     story.select(2,1)
-    view.Action.Enter.Click.fire()
+    assert(not story.badges[1].icon.Visible and not story.badges[1].text.Visible)
+    tap()
     assert(not loading and not story.saved and view.Visible and not view.Pin1.Visible)
     assert(view.Action.Enter.Caption.Title=="未解锁")
     assert(view.Action.Enter.Skin.Icon=="sandboxId://Story/ArtDisabled.png")
     story.select(1,1)
-    view.Pin2.Pick.Click.fire()
+    tap(2)
     testViewport()
-    assert(view.Pin2.Pick.Skin.Icon=="sandboxId://Story/ArtTempleOn.png")
+    assert(view.Pin2.Pick.Skin.Icon=="sandboxId://Story/ArtTemple.png" and view.Pin2.Pick.Skin.Grayed)
     assert(view.Pin1.Pick.Skin.Icon=="sandboxId://Story/ArtPort.png")
+    assert(view.Action.Enter.Skin.Icon=="sandboxId://Story/ArtDisabled.png")
+    tap()
+    assert(not loading)
+    tap(1)
+    frames(15)
     assert(view.Action.Enter.Skin.Icon=="sandboxId://Story/ArtEnter.png")
-    assert(story.stage==2 and view.Pin2.Visible and view.Pin2.Pick.Skin.Icon=='sandboxId://Story/ArtTempleOn.png')
-    view.Action.Enter.Click.fire()
+    tap()
     assert(loading and not view.Visible and not profile.Visible)
     for _,wh in ipairs(resolutions) do
         hud.Viewport.Size=Vector2.new(wh[1],wh[2])
@@ -599,31 +864,142 @@ testStory=function()
         assert(speed.Position.x+78*s<w and speed.Position.y+30*s<h)
     end
     finishLoading()
-    assert(active and not field.Stats and level==1 and enemyLineup[1]==3 and guild.level==1)
+    assert(active and not field.Stats and level==1 and enemyLineup[1]==101 and guild.level==1)
     story.syncBack()
     assert(not story.back.Visible and clock.Visible and clockPlate.Visible and speed.Visible and not hud.Exit.Visible)
     hud.Exit.Click.fire() assert(not core.exit)
     home()
-    assert(level==100000 and enemyLineup==defaultEnemies and view.Visible and story.stage==2)
+    assert(level==100000 and enemyLineup==defaultEnemies and view.Visible and story.stage==1)
     assert(not story.maps[1].stages[2].cleared and not hud.Exit.Visible)
     local function resolve(which,win,percent)
         story.select(1,which)
-        view.Action.Enter.Click.fire()
+        tap()
         finishLoading()
         assert(story.saved and active)
+        local current=story.maps[1].stages[which]
+        assert(enemyLineup==((current.wins or 0)%2==1 and current.alternate or current.enemies))
         for _,a in ipairs(party) do if a.side==(win and -1 or 1) then a.hp=0 end end
         assert(combat.skip.Visible)
         combat.skip.Click.fire()
         assert(result.Visible and not active and not combat.skip.Visible)
+        assert((story.receipt~=nil)==win and result.StoryWin.Visible==win)
+        if not win then assert(core.writes==0 and result.Retry.Visible) end
         story.syncBack() assert(story.back.Visible) story.back.Click.fire()
         story.syncBack() assert(story.back.Visible) story.back.Click.fire()
         assert(d.focus.gate.Title=="探索度 "..percent.."%" and d.hint.Title=="点击进入")
         clickCard(0)
     end
-    resolve(2,false,0)
-    resolve(2,true,50)
-    resolve(2,true,50)
-    resolve(1,true,100)
+    resolve(1,false,0)
+    assert(not story.canEnter(story.maps[1],2))
+    resolve(1,true,7)
+    assert(view.Pin1.State.Title=="已通关" and view.Pin1.Star3.Icon:find("Lit.png",1,true))
+    assert(story.canEnter(story.maps[1],2) and not view.Pin2.Lock.Visible)
+    tap(2)
+    assert(view.Pin2.Pick.Skin.Icon=="sandboxId://Story/ArtTempleOn.png")
+    resolve(1,true,7)
+    resolve(2,true,14)
+    local win=result.StoryWin
+    local function finish(alive,coins,crystals,skip)
+        for i=1,8 do if i>alive then party[i].hp=0 end end
+        if skip then combat.skip.Click.fire() else run.RenderStepped.frame(.05) end
+        local r=story.receipt
+        assert(r and not r.failed and r.stars==alive-1 and r.coins==coins and r.crystals==crystals)
+        assert(result.Visible and win.Visible and not result.Retry.Visible and win.Return.Visible)
+        assert(win.Coins.Title=="金币 +"..coins and win.Crystals.Title=="晶石 +"..crystals)
+        for i=1,3 do
+            assert(win["Star"..i].Icon=="sandboxId://Story/Settlement/"..(i<alive and "Lit.png" or "Empty.png"))
+        end
+        assert(not win.Stage and not win.Reason and not win.LastStage)
+        assert(win.Next.Visible==(story.saved.stage==1))
+        assert(win.ReturnSkin.Size.x==win.NextSkin.Size.x and win.ReturnSkin.Size.y==win.NextSkin.Size.y)
+        assert(win.Return.Size.x==win.Next.Size.x and win.Return.Size.y==win.Next.Size.y)
+        assert(win.NextSkin.Icon=="sandboxId://Story/RoyalGold.png" and win.ReturnSkin.Position.y==win.NextSkin.Position.y)
+        assert(win.Return.Position.x==(win.Next.Visible and 295 or 432))
+        assert(win.Coin.Visible==(coins>0) and win.Coins.Visible==win.Coin.Visible)
+        assert(win.Crystal.Visible==(crystals>0) and win.Crystals.Visible==win.Crystal.Visible)
+        if coins>0 and crystals==0 then assert(win.Coin.Position.x==432 and win.Coins.Position.x==432) end
+        assert(result.Size.y==((coins>0 or crystals>0) and 576 or 380))
+        assert(win.Return.Position.y==result.Size.y-97)
+        for i=1,3 do
+            local star=win["Star"..i]
+            assert(star.Position.y+star.Size.y*.5<=win.Heading.Position.y-win.Heading.FontSize*.5)
+        end
+        local writes=core.writes
+        combat.skip.Click.fire()
+        result.Retry.Click.fire()
+        assert(result.Visible and not loading and core.writes==writes)
+    end
+    local function first()
+        story.select(1,1)
+        tap()
+        finishLoading()
+        assert(story.saved and active and story.saved.stage==1)
+    end
+    assert(guild.wallet.coins==600 and guild.wallet.crystals==40 and core.writes==2)
+    -- 独立玩家的全新存档，先打零星，再逐步补发。
+    local original=player.UserId
+    player.UserId=1337
+    for _,s in ipairs(story.maps[1].stages) do s.paid=nil s.cleared=nil end
+    story.loadRewards()
+    assert(guild.wallet.coins==0 and guild.wallet.crystals==0)
+    first()
+    finish(1,100,0,false)
+    assert(story.maps[1].stages[1].cleared and story.receipt.best==0)
+    win.Return.Click.fire()
+    assert(view.Visible and story.stage==1 and not win.Visible)
+    assert(view.Pin1.State.Title=="已通关" and view.Pin1.Star1.Icon:find("Empty.png",1,true))
+    assert(view.Pin2.State.Title=="待挑战" and not view.Pin2.Lock.Visible)
+    first()
+    finish(1,0,0,true)
+    win.Return.Click.fire()
+    first()
+    finish(3,100,10,true)
+    win.Return.Click.fire()
+    first()
+    finish(2,0,0,false)
+    assert(story.receipt.best==2)
+    for _,wh in ipairs(resolutions) do
+        hud.Viewport.Size=Vector2.new(wh[1],wh[2])
+        story.reflow()
+        assert(result.Size.x*result.Scale.x<=wh[1] and result.Size.y*result.Scale.y<=wh[2])
+        assert(math.abs(result.Position.x-wh[1]/2)<1 and math.abs(result.Position.y-wh[2]/2)<1)
+    end
+    win.Next.Click.fire()
+    local job=loading
+    win.Next.Click.fire()
+    assert(job and loading==job and story.saved.stage==2 and story.stage==2 and not win.Visible)
+    finishLoading()
+    finish(2,150,5,true)
+    win.Next.Click.fire()
+    assert(not loading and win.Visible and story.saved.stage==2)
+    win.Return.Click.fire()
+    assert(view.Visible and story.stage==2 and not story.saved and enemyLineup==defaultEnemies and level==100000)
+    local stage2=story.maps[1].stages[2]
+    stage2.paid=nil stage2.cleared=nil
+    guild.wallet=nil
+    story.loadRewards()
+    assert(stage2.cleared and stage2.paid==2 and guild.wallet.coins==350 and guild.wallet.crystals==15)
+    assert(story.available(story.maps[3]) and firstMap.percent==50 and story.totals[1].earned==3)
+    assert(story.badges[4].progress.Title=="50%" and not story.badges[5].lock.Visible)
+    tap()
+    finishLoading()
+    finish(4,150,15,false)
+    assert(story.receipt.previous==1 and story.receipt.best==3 and guild.wallet.coins==500 and guild.wallet.crystals==30)
+    win.Return.Click.fire()
+    first()
+    finish(4,100,10,true)
+    assert(guild.wallet.coins==600 and guild.wallet.crystals==40)
+    win.Return.Click.fire()
+    local extra=story.maps[2].stages[1]
+    core.failSave=true
+    local failed=story.reward(extra,4)
+    assert(failed.failed and failed.coins==0 and failed.crystals==0 and extra.paid==0)
+    assert(not extra.cleared and story.maps[2].percent==0)
+    core.failSave=false
+    player.UserId=original
+    for _,s in ipairs(story.maps[1].stages) do s.paid=nil end
+    story.loadRewards()
+    assert(guild.wallet.coins==600 and guild.wallet.crystals==40)
     guild.level=5
     story.syncBack() assert(story.back.Visible) story.back.Click.fire()
     assert(d.root.Visible and d.selected==1)
@@ -633,14 +1009,23 @@ testStory=function()
     clickCard(2)
     frames(40)
     clickCard(2)
-    assert(view.Visible and story.map==2)
-    assert(view.Pin1.Visible and not view.Pin2.Visible and view.Action.Enter.Caption.Title=="进入副本")
-    view.Action.Enter.Click.fire()
+    assert(view.Visible and view.Pin1.Visible)
+    touch(point(1),-300,0) assert(not story.fade and not loading)
+    assert(story.map==2)
+    assert(view.Pin1.Visible and not view.Pin2.Visible and view.Action.Enter.Caption.Title=="开始挑战")
+    tap()
     assert(loading and story.saved)
     loadUI.cancel.Click.fire()
     assert(view.Visible and not story.saved and not loading and level==100000)
     story.syncBack() assert(story.back.Visible) story.back.Click.fire()
     assert(d.root.Visible and d.selected==3 and d.focus.gate.Title=='探索度 0%')
+    guild.level=15
+    frames(1)
+    clickCard(3)
+    frames(40)
+    assert(d.selected==4 and d.focus.face.Icon=="sandboxId://Story/Worlds/View4.png")
+    clickCard(2)
+    frames(40)
     guild.level=1
     frames(1)
     assert(d.focus.lock.Visible and d.hint.Title=='冒险团 Lv.5 解锁')
@@ -648,6 +1033,80 @@ testStory=function()
     assert(entry.Visible and profile.Visible and not view.Visible and not duel.Visible)
     assert(profile.Rank.Title=="冒险团  Lv.1")
     level,petLineup[1].level=oldLevel,oldPet
+end
+function actors.testMobs()
+    local old=level
+    level=sampleLevel
+    local seen={}
+    mobReport=""
+    local function stamp()
+        local fields={tick,result.Verdict.Title}
+        for _,a in ipairs(party) do
+            fields[#fields+1]=a.hp
+            fields[#fields+1]=a.energy
+        end
+        return table.concat(fields,",")
+    end
+    for _,stage in ipairs(story.maps[1].stages) do
+        for _,ids in ipairs({stage.enemies,stage.alternate}) do
+            enemyLineup=ids
+            equip()
+            local function reset()
+                randomState=sampleSeed
+                enterTest()
+                for i=5,8 do
+                    local a=party[i]
+                    local s=assert(hilichurls[ids[i-4]])
+                    seen[s.monster]=true
+                    assert(a.monster==s and s[3]=="C" and a.kind=="basic" and not a.skill)
+                    assert(not a.cut and not a.ult and not a.sounds.Burst and not a.sounds.Fast)
+                    assert(a.pose.index<=2 and a.pose[a.pose.index].Visible and #a.pose==4 and a.body.Scale.x==-1)
+                    assert(a.stat.Visible and a.life.Visible and a.stat.HealthTrack.Visible)
+                    assert(not a.stat.EnergyTrack.Visible and not a.mana.Visible)
+                    local lv1=attributes(s,1)
+                    for _,key in ipairs({"max","atk","def"}) do
+                        assert(lv1[key]==round(s.base[key]*.8))
+                        assert(a[key]==round(lv1[key]*(1+(level-1)*.02)^1.5))
+                    end
+                    assert(a.sounds.Attack and a.sounds.Hit)
+                    for n=1,4 do assert(a.pose[n].Icon=="sandboxId://Battle/Hilichurls/M"..s.monster.."_"..n..".png") end
+                end
+                petSkills.resonance.apply(-1,100)
+            end
+            reset()
+            local fired,swung={},{}
+            for frame=1,60 do
+                run.RenderStepped.frame(.05)
+                for i=5,8 do
+                    local a=party[i]
+                    assert(a.charge==0 and a.energy==0 and not a.mana.Visible and not a.stat.EnergyTrack.Visible)
+                    assert(not a.motion or a.motion.kind=="basic")
+                    if a.pose.index==4 then swung[i]=true end
+                    if not a.melee then
+                        local t=shots[a.monster.impact.."_"..i]
+                        if t and t.shown then fired[i]=true end
+                    end
+                end
+            end
+            for i=5,8 do assert(swung[i] and (party[i].melee or fired[i]),party[i].name) end
+            if level==1 then
+                for i=1,1800 do if not active then break end run.RenderStepped.frame(.05) end
+            else combat.skipToEnd() end
+            assert(result.Visible and not active)
+            local final=stamp()
+            mobReport=mobReport..table.concat(ids,"/").." "..final.."\n"
+            home()
+            reset()
+            combat.skipToEnd()
+            assert(stamp()==final,"skip differs on "..stage.name)
+            for i=5,8 do assert(party[i].energy==0 and not party[i].stat.EnergyTrack.Visible) end
+            home()
+        end
+    end
+    for i=1,15 do assert(seen[i],"missing C mob "..i) end
+    level,enemyLineup=old,defaultEnemies
+    equip()
+    for i=5,8 do assert(not party[i].monster and party[i].stat.EnergyTrack.Visible) end
 end
 actors.testAudio=function()
     randomState=sampleSeed
@@ -689,18 +1148,11 @@ actors.testAudio=function()
     assert(snd.voice==actor.sounds.Burst and snd.voice.node.on)
     local used=snd.voice.node
     local plays=used.starts
-    testControls.togglePause()
-    assert(used.held and not used.on and slash.held)
-    testControls.togglePause()
     assert(used.on and used.starts==plays and slash.held)
     combat.closeCast()
     assert(not used.on and snd.voice==combat.queue[1].sounds.Burst and slash.held)
     combat.closeCast()
     assert(not snd.locked and not snd.voice and slash.on and slash.starts==slashBefore+1)
-    testControls.inspect()
-    assert(slash.held)
-    child(sheet,"Close").Click.fire()
-    assert(slash.on)
     for _,a in ipairs(party) do snd.cue(a,"Attack") end
     assert(#snd.playing==6)
     speed.Click.fire()
@@ -771,12 +1223,6 @@ actors.testTeam=function()
         for j=1,520 do run.RenderStepped.frame(.033) end
         assert(not party[3].body.Visible and not party[3].motion)
         assert(story.back.Visible==not active and not hud.Exit.Visible)
-        if active then
-            testControls.inspect()
-            assert(sheet.Visible and sheet.V3_1.Title=="—")
-            child(sheet,"Close").Click.fire()
-            assert(not sheet.Visible and active)
-        end
         home()
         run.RenderStepped.frame(.01)
         assert(tm.link.Visible and entry.Visible and not story.back.Visible)
@@ -940,7 +1386,6 @@ testPets=function()
         for _,a in ipairs(party) do a.progress=-1000000 end
     end
     quiet()
-    assert(sheet.AllyPet.Title:find("R  样例") and sheet.EnemyPet.Title:find("SR  派蒙"))
     assert(#party==8 and #activePets==1 and activePets[1].due==160)
     assert(math.abs(right.charge-1.275)<0.00001 and left.charge==.81)
     local hp=math.floor(left.max/2)
@@ -949,10 +1394,6 @@ testPets=function()
     right.hp=1
     for i=1,159 do step() end
     assert(left.hp==hp and right.hp==1)
-    testControls.togglePause()
-    run.RenderStepped.frame(0.2)
-    assert(tick==159 and left.hp==hp)
-    testControls.togglePause()
     step()
     assert(left.hp==hp+round(left.max*0.08) and right.hp==1 and party[2].hp==0)
     assert(activePets[1].due==320)
@@ -973,7 +1414,6 @@ testPets=function()
     assert(right.hp==1+round(right.max*0.12))
     petLineup={}
     enterTest()
-    assert(not sheet.AllyPet.Visible and not sheet.EnemyPet.Visible)
     assert(#activePets==0 and left.charge==.81 and right.charge==1.20)
     assert(not field.PetLeft.Visible and not field.PetRight.Visible and #buildPlan(false)==1928)
     petLineup={[1]=initial[1],[-1]=initial[1]}
@@ -982,8 +1422,7 @@ testPets=function()
     assert(field.PetLeft.Idle1.Icon==field.PetRight.Idle1.Icon and #buildPlan(false)==2000)
     petLineup=initial
     enterTest()
-    assert(initial[1].rarity=="SR" and sheet.AllyPet.Visible and not sheet.EnemyPet.Visible)
-    assert(sheet.AllyPet.Title:find("SR  派蒙") and sheet.AllyPet.TitleColor==petRarities.SR)
+    assert(initial[1].rarity=="SR" and field.PetLeft.Visible and not field.PetRight.Visible)
     assert(initial[1].level==1 and initial[1].name=="派蒙" and petSkills[initial[1].skill].name=="最佳伙伴")
     assert(not initial[-1] and #activePets==0 and field.PetLeft.Visible and not field.PetRight.Visible)
     for _,a in ipairs(party) do
@@ -997,10 +1436,7 @@ testPets=function()
         assert(view["Idle"..f].Visible and view["Idle"..f].Icon=="sandboxId://Battle/Pets/PaimonIdle_"..f..".png")
         assert(view["Stars"..fx].Visible and view["Stars"..fx].Icon=="sandboxId://Battle/Pets/PaimonFX_"..fx..".png")
     end
-    testControls.toggleEffects()
-    for f=1,24 do assert(not view["Stars"..f].Visible) end
-    assert(view.Idle1.Visible)
-    testControls.toggleEffects()
+    renderPets(0)
     assert(view.Stars1.Visible)
     home()
 end
@@ -1085,14 +1521,6 @@ end
         assert(a.basic.body[n+1].Icon==prefix.."Body_"..(n+1)..".png")
         if a.basic.weapon then assert(a.basic.weapon[n+1].Icon==prefix.."Weapon_"..(n+1)..".png") else assert(i==4 and id==0) end
         assert(a.basic.fx[n+1].Icon==prefix.."FX_"..(n+1)..".png")
-      end
-      if n==10 then
-        testControls.toggleEffects()
-        for i=1,4 do
-          check(party[i].basic.fx,0)
-          check(party[i].basic.body,11)
-        end
-        testControls.toggleEffects()
       end
     end
     remainder=0
@@ -1221,10 +1649,6 @@ end
             end
             combat.elapsed=0 combat.showFrame()
         end
-        testControls.togglePause()
-        run.RenderStepped.frame(.2)
-        assert(combat.elapsed==0 and a.ult.body.index==1)
-        testControls.togglePause()
         for i=1,15 do run.RenderStepped.frame(.05) end
         assert(a.ult.body.index==23 and a.ult.weapon.index==23 and a.ult.fx.shown)
         if a.kind=="frost" then
@@ -1233,22 +1657,33 @@ end
         end
         assert(petViews[1].pose.index==petFrame)
         assert(tick==1 and progress==r.progress and energy==r.energy and r.pose.index==pose)
-        testControls.toggleEffects()
-        assert(not a.ult.fx.shown and a.ult.body.shown)
-        assert(not a.cut.title.Visible and not a.cut.face.shown and not a.cut.wave.shown and not a.cut.slash.shown and not field.Stats)
-        testControls.toggleEffects()
         run.RenderStepped.frame(.05)
         assert(not a.ult.body.shown and b.ult.body.shown and combat.queue[1]==b)
+        assert(not a.cut.face.shown and b.cut.face.shown and b.cut.title.Title==b.skill)
         for i=1,16 do run.RenderStepped.frame(.05) end
         assert(p.pose.shown and q.pose.shown and not p.ult.front.shown)
         assert(not combat.queue and not b.ult.body.shown and tick==1 and stamp==clock.Title)
         run.RenderStepped.frame(.05)
         assert(tick==2 and r.progress==progress+r.tempo)
-        for i=1,6 do run.RenderStepped.frame(.05) end
+        assert(b.cut.title.Visible and b.cut.face.shown and not combat.sound.locked)
+        for i=1,4 do run.RenderStepped.frame(.05) end
+        assert(b.cut.title.Visible and b.cut.title.Alpha>0 and b.cut.title.Alpha<1)
+        run.RenderStepped.frame(.05)
+        assert(not b.cut.title.Visible and not b.cut.face.shown and not b.cut.wave.shown)
+        run.RenderStepped.frame(.05)
         assert(p.frostAt==8 and combat.sprites["Blades1_1"].pic.Visible)
         r.energy,r.progress=r.cost,2000-r.tempo
         run.RenderStepped.frame(.05)
         assert(combat.queue[1]==r)
+        speed.Click.fire()
+        for i=1,15 do run.RenderStepped.frame(.05) end
+        assert(combat.queue[1]==r and combat.sound.voice==r.sounds.Burst and r.cut.title.Visible)
+        run.RenderStepped.frame(.05)
+        assert(not combat.queue and r.cut.title.Visible)
+        a.energy,a.progress=a.cost,2000-a.tempo
+        run.RenderStepped.frame(.025)
+        assert(combat.queue[1]==a and combat.sound.voice==a.sounds.Fast)
+        assert(not r.cut.face.shown and a.cut.title.Title==a.skill and a.cut.face.shown)
         home()
         assert(not combat.queue and not r.ult.body.shown and not r.cut.title.Visible and not field.Stats)
         if sampleLevel==1 then
@@ -1318,17 +1753,13 @@ end
     assert(splash.max-splash.hp==damage(mage,splash,.70,false,false) and foe.hp==initial)
     assert(ally.shield==0 and ally.hp==hp and mage.shieldUntil==120)
     do
-        local was=effectsEnabled
-        effectsEnabled=true renderCombat()
+        renderCombat()
         local shell=combat.sprites.Barrier4.pic
         assert(shell.Visible and shell.Position.x==round(mage.drawX) and shell.Size.x>=166)
         assert(not combat.sprites.Barrier1 or not combat.sprites.Barrier1.pic.Visible)
         mage.drawX=mage.drawX+19 renderCombat()
         assert(shell.Position.x==round(mage.drawX))
         mage.drawX=mage.drawX-19
-        effectsEnabled=false renderCombat()
-        assert(not shell.Visible and not combat.sprites.Barrier4Front.pic.Visible and mage.shield==amount)
-        effectsEnabled=was
     end
     mage.dodge,foe.crit=0,0
     local dmg=damage(foe,mage,1,false,false)
@@ -1370,8 +1801,8 @@ local function testSkillTiming()
         {6,90,75,54,200,400,600,800,1000,1200},
         {7,56,85,33,215,429,643,858,1072},
     }
-    local pets,oldFX=petLineup,effectsEnabled
-    petLineup,effectsEnabled={},false
+    local pets=petLineup
+    petLineup={}
     randomState=sampleSeed
     for _,row in ipairs(expected) do
         testLineup({row[1],0,0,0})
@@ -1398,11 +1829,9 @@ local function testSkillTiming()
         assert(actions==row[4] and casts==#row-4,actor.name.." 60s")
         home()
     end
-    petLineup,effectsEnabled=pets,oldFX
+    petLineup=pets
 end
 local function testSkillRules()
-    local initialFX=effectsEnabled
-    effectsEnabled=false
     local function reset(ids)
         testLineup(ids)
         enterTest()
@@ -1425,7 +1854,6 @@ local function testSkillRules()
     local hk,ha=k.hp,a.hp
     launch(h)
     assert(h.energy==0 and h.motion.kind=="heal")
-    effectsEnabled=true
     cast(h,k)
     local amount=round(h.max*18.0/100)
     assert(k.hp==hk+amount and a.hp==ha+amount and l.hp==l.max)
@@ -1434,7 +1862,6 @@ local function testSkillRules()
     cast(l,x)
     assert(x.shredUntil==81 and x.hp<x.max and y.hp<y.max and z.hp==z.max and w.hp<w.max)
     assert(#combat.events==3 and k.guard==0)
-    effectsEnabled=true
     a.rainAt,a.rainLane=tick,0
     tick=4 renderCombat()
     -- 同一对阵位的前后遮挡随脚底变化，和角色左右朝向无关。
@@ -1473,8 +1900,6 @@ local function testSkillRules()
     assert(combat.sprites.Impact1_5.pic.Visible and combat.sprites.Impact1_6.pic.Visible and combat.sprites.Shred5.pic.Visible)
     assert(not combat.sprites.Impact1_7 or not combat.sprites.Impact1_7.pic.Visible)
     assert(combat.sprites.Blades1_1.pic.Visible and combat.sprites.Rose3.pic.Visible and combat.sprites.Rain2_6.pic.Visible)
-    effectsEnabled=false renderCombat()
-    for _,q in pairs(combat.sprites) do assert(not q.pic.Visible) end
     local frost,rain,rose=combat.events[1],combat.events[2],combat.events[3]
     for t=2,141 do tick=t combat.advance() combat.resolve() end
     assert(frost.index==9 and rain.index==6 and rose.index==7 and #combat.events==0)
@@ -1484,9 +1909,8 @@ local function testSkillRules()
     assert(k.guard==51 and target(y,false)==k)
     cast(a,y)
     assert(a.armorUntil==81)
-    effectsEnabled=true renderCombat()
+    renderCombat()
     assert(combat.sprites.Guard1.pic.Visible and combat.sprites.Armor2.pic.Visible)
-    effectsEnabled=false
     local before=x.hp
     cast(l,x)
     for t=2,9 do tick=t combat.advance() combat.resolve() end
@@ -1523,7 +1947,6 @@ local function testSkillRules()
     k.progress,x.progress=2000-k.tempo,2000-x.tempo
     for j=1,8 do step() end
     assert(k.hp==0 and x.hp==0 and result.Verdict.Title=="平局","equal time KO")
-    effectsEnabled=initialFX
     home()
 end
     if sampleLevel==1 then testSkillTiming() end
@@ -1573,21 +1996,17 @@ local function click(button)
 end
 local function begin()
   randomState=sampleSeed
+  actors.setTestLevel(sampleLevel)
   click(hud.Entry.Fight)
   for _,k in ipairs({"Stats","Score","Blue","Red","Effects","Pause","Back","Info","Feed"}) do assert(not field[k],k) end
   assert(not hud.Exit.Visible and hud.Duel.Clock.Visible and hud.Duel.Speed.Visible)
-  testControls.inspect()
-  assert(hud.Duel.Sheet.Visible and hud.Duel.Shade.Visible)
-  local panel=hud.Duel.Sheet
+  assert(not hud.Duel.Sheet and not hud.Duel.Shade.Visible and hud.Duel.Skip.Visible and not hud.ReturnTarget.Visible)
   local units={"凯亚 · 战士","安柏 · 射手","丽莎 · 法师","芭芭拉 · 辅助",
                "西风骑士 · 护卫","千岩军 · 战士","女警卫 · 射手","冰铳重卫士 · 护卫"}
   for i,unit in ipairs(units) do
-    assert(panel["Unit"..(i-1)].Title==unit,"Sheet class "..i)
+    assert(actors[i].name.." · "..actors[i].role==unit,"Actor class "..i)
     assert(not field["State"..i].NameTag and not field["Pop"..i] and not field.Feed and not field.Info)
   end
-  local index=({[1]=0,[100]=1,[10000]=2,[100000]=3})[sampleLevel]
-  click(panel["Level"..index])
-  assert(panel.AllyPet.Title:find("SR  派蒙   Lv.1   ·   最佳伙伴",1,true))
   local factor=(1+(sampleLevel-1)*0.02)^1.5
   local expected={
     {"SR",1442,94,83,0.76,"8%","160%","86%","3%"},
@@ -1600,16 +2019,17 @@ local function begin()
     {"R",1540,78,96,0.56,"6%","150%","111%","1%"},
   }
   for i,row in ipairs(expected) do
-    assert(panel["Rank"..(i-1)].Title==row[1],"Rarity "..i)
+    assert(actors.getRarity(i)==row[1],"Rarity "..i)
+    local a=actors[i]
+    local function pct(v) return math.floor(v*100+.5).."%" end
+    local values={a.max,a.atk,a.def,a.speed,pct(a.crit),pct(a.critDmg),pct(a.charge),pct(a.dodge)}
     for j=1,8 do
-      local v=panel["V"..i.."_"..j].Title
+      local v=values[j]
       if j<=3 then assert(tonumber(v)==math.floor(row[j+1]*factor+0.5))
       elseif j==4 then assert(tonumber(v)==row[j+1])
       else assert(v==row[j+1]) end
     end
   end
-  click(panel.Apply)
-  assert(not panel.Visible and not hud.Duel.Shade.Visible)
 end
 local function frame(n)
   for i=1,n do run.RenderStepped.frame(0.05) end
@@ -1652,6 +2072,7 @@ actors.testAudio()
 testPets()
 testMirrors()
 testStory()
+actors.testMobs()
 local function only(parent,prefix,n)
   local selected=nil
   for k=1,n do
@@ -1709,18 +2130,6 @@ for t=0,47 do
   end
   frame(1)
 end
-testControls.toggleEffects()
-frame(4)
-for id=1,4 do
-  assert(not field["Aura"..id].Visible)
-  for j=1,21 do assert(not field["Body"..id]["Trail"..j].Visible) end
-end
-frame(17)
-testControls.togglePause()
-testControls.toggleEffects()
-local freeze=only(field.Aura1,"FX",24)
-frame(12)
-assert(field.Aura1.Visible and freeze==only(field.Aura1,"FX",24))
 testControls.home()
 begin()
 fresh()
@@ -1734,14 +2143,6 @@ assert(hud.Entry.Visible and not hud.Duel.Visible,"Back")
 begin()
 fresh()
 frame(40)
-testControls.togglePause()
-local before=snapshot()
-testControls.inspect()
-click(hud.Duel.Sheet.Level3)
-click(hud.Duel.Sheet.Close)
-frame(100)
-assert(hud.Duel.Clock.Title=="00:58" and before==snapshot() and not field.Pause,"Pause")
-testControls.togglePause()
 local function finish(maxFrames)
   local count=0
   while not result.Visible and count<maxFrames do
@@ -1783,7 +2184,7 @@ for _,mode in ipairs(sampleLevel==1 and {"immediate","double","cast"} or {"immed
     frame(2)
     assert(#journal==count+1 and testControls.finalState()==normalEnd,"skip settled twice")
 end
-click(result.Home)
+click(hud.ReturnTarget)
 assert(hud.Entry.Visible and not hud.Duel.Visible,"Home after results")
 -- No player-facing picker. Exercise the reserve through a fixture-only binding.
 assert(not hud.Formation and not hud.Entry.Team and hud.Entry.Show and hud.Entry.Fight)
@@ -1792,17 +2193,14 @@ local specs={
  {"巡林员","射手",960},{"女警卫","射手",930},{"削羽人","战士",1160},{"冰铳重卫士","护卫",1540}
 }
 local function checkLineup(ids)
-  local panel=hud.Duel.Sheet
-  testControls.inspect()
   for i,k in ipairs(ids) do
     local data=specs[k]
     assert(actors[i].body.Visible and not field["Body"..i].Visible)
     assert(not field["Aura"..i].Visible and not field["Bolt"..i])
-    assert(panel["Reserve"..(i-1)].Visible and not panel["Rank"..(i-1)].Visible)
-    assert(panel["Unit"..(i-1)].Title==data[1].." · "..data[2])
-    assert(tonumber(panel["V"..i.."_1"].Title)==math.floor(data[3]*(1+0.02*(sampleLevel-1))^1.5+0.5))
+    assert(actors.getRarity(i)=="R")
+    assert(actors[i].name==data[1] and actors[i].role==data[2])
+    assert(actors[i].max==math.floor(data[3]*(1+0.02*(sampleLevel-1))^1.5+0.5))
   end
-  click(panel.Close)
 end
 testTroopAttack({0,0,0,0})
 for _,ids in ipairs({{1,2,4,5},{3,6,7,4}}) do
@@ -1831,19 +2229,11 @@ for _,ids in ipairs({{1,2,4,5},{3,6,7,4}}) do
     end
     run.RenderStepped.frame(1/24)
   end
-  testControls.toggleEffects()
-  if field.Recruit7.Visible then
-    for n=1,24 do assert(not field.Recruit7["FX"..n].Visible) end
-  end
-  testControls.toggleEffects()
-  if field.Recruit7.Visible then assert(only(field.Recruit7,"FX",24)==1) end
   testControls.home()
   randomState=sampleSeed
   click(hud.Entry.Fight)
   fresh()
   checkLineup(ids)
-  testControls.inspect()
-  click(hud.Duel.Sheet.Apply)
   finish(6000)
   click(result.Retry)
   checkLineup(ids)
@@ -1854,10 +2244,10 @@ testReserveSkills()
 testLineup({0,0,0,0})
 randomState=sampleSeed
 click(hud.Entry.Fight)
-for id=1,7 do assert(not field["Recruit"..id].Visible and not field["Shot"..id]) end
+for id=1,7 do assert(not field["Recruit"..id] and not field["Shot"..id]) end
 for i=1,4 do
   assert(field["Body"..i].Visible and field["Aura"..i].Visible)
-  assert(hud.Duel.Sheet["Rank"..(i-1)].Visible and not hud.Duel.Sheet["Reserve"..(i-1)].Visible)
+  assert(actors.getRarity(i)=="SR")
 end
 testControls.home()
 click(hud.Exit)

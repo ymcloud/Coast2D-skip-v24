@@ -48,12 +48,12 @@
     },
     {
       "Size": [
-        218,
-        216
+        264,
+        280
       ]
     },
     {
-      "Visible": true
+      "Visible": false
     },
     {
       "Scale": [
@@ -111,6 +111,6 @@
       ]
     }
   ],
-  "NodeId": "18691",
+  "NodeId": "18553",
   "realNodeName": "Pin2"
 }

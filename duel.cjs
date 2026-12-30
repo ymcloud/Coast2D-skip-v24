@@ -1,5 +1,5 @@
 module.exports=({add,node,fresh,hud,rect,patch})=>{
-const clear=[0,0,0,0],ink=[16,36,63,244],gold=[255,213,106,255],white=[255,255,248,255],teal=[107,250,220,255],rose=[255,145,133,255];
+const clear=[0,0,0,0],ink=[16,36,63,244],gold=[255,213,106,255],white=[255,255,248,255];
 const centered={...rect,LayoutHRelation:1,LayoutVRelation:1,Pivot:[.5,.5],LineColor:clear,IsTouchEventBlocked:false};
 const full={LayoutSizeRelation:3,WidthRelationLength:0,HeightRelationLength:0};
 const box=(x,y,w,h,z)=>({...centered,HRelationLength:x,VRelationLength:y,Size:[w,h],RenderIndex:z});
@@ -48,7 +48,7 @@ const rosterText=battleSource.split('local heroes = {')[1].split('\n}')[0];
 const rows=rosterText.trim().split('\n').map(line=>JSON.parse(line.trim().replace(/^\{/,'[').replace(/\},?$/,']')));
 const gradeColors={R:[127,206,255,255],SR:[224,174,255,255],SSR:gold};
 if(rows.length!==4||rows.slice(0,4).some(s=>!gradeColors[s[2]]))throw Error('Invalid battle roster or rarity');
-const names=rows.map(s=>s[0]),props=rows.map(s=>s[1]);
+const names=rows.map(s=>s[0]);
 title(field+'/ShowTitle',0,-306,580,52,8,'潮汐队    ·    待机展示',27,gold,{Visible:false});
 names.slice(0,4).forEach((name,i)=>{
  image(field+'/Card'+i,'Royal',(i-1.5)*304,176,190,56,35,{Visible:false});
@@ -83,41 +83,13 @@ image(scene+'/Shade','Nightfall',0,0,0,0,110,{Alpha:.65,...full,Visible:false,Cl
 const result=image(scene+'/Result','Ledger',0,0,566,292,120,{Visible:false});
 title(result+'/Verdict',0,-70,448,66,1,'战斗胜利',42,gold);
 title(result+'/Summary',0,-4,490,46,1,'',23);
-button(result+'/Home',-113,67,192,56,5,'返回主页');
 button(result+'/Retry',0,67,192,56,5,'再战一次',true);
-const sheet=image(scene+'/Sheet','Ledger',0,0,1140,626,130,{Visible:false});
-title(sheet+'/Heading',-360,-260,370,58,2,'角色属性',31,gold);
-title(sheet+'/Hint',213,-260,650,44,2,'仅生命、攻击、防御随等级成长',21,white);
-const columns=[-410,-283,-154,-38,66,163,263,370,474];
-image(sheet+'/HeaderRule','Divider',0,-177,1040,10,1);
-image(sheet+'/TeamRule','Divider',0,2,1040,10,1);
-title(sheet+'/RankHeader',-504,-199,82,38,2,'稀有度',19,white);
-const headers=['角色','生命值','攻击力','防御力','攻速','暴击率','暴伤','充能','闪避率'];
-headers.forEach((s,j)=>title(sheet+'/Col'+j,columns[j],-199,j<=3?138:97,38,2,s,21,j>=1&&j<=3?gold:white));
-for(let i=0;i<8;i++){
- const y=-150+i*42+(i>=4?10:0);
- const rank=rows[i]?.[2];
- title(sheet+'/Rank'+i,-504,y,74,38,2,rank||'—',20,gradeColors[rank]||[181,183,198,255]);
- if(i<4)title(sheet+'/Reserve'+i,-504,y,74,38,2,'R',20,gradeColors.R,{Visible:false});
- title(sheet+'/Unit'+i,columns[0],y,134,38,2,i<4?names[i]+' · '+props[i]:'',19,i<4?teal:rose);
- for(let j=1;j<=8;j++)title(sheet+'/V'+(i+1)+'_'+j,columns[j],y,j===1?132:j<=3?116:98,39,2,'',20,j<=3?gold:white);
-}
-title(sheet+'/AllyPet',-273,193,536,32,2,'',20,white,{Visible:false});
-title(sheet+'/EnemyPet',273,193,536,32,2,'',20,white,{Visible:false});
-title(sheet+'/Levels',-487,238,126,50,2,'双方等级',20);
-[1,100,10000,100000].forEach((v,i)=>button(sheet+'/Level'+i,-370+i*134,238,123,49,5,String(v),false,21));
-button(sheet+'/Close',268,238,128,49,5,'关闭',false,21);
-button(sheet+'/Apply',446,238,192,49,5,'按此等级重开',true,21);
 
 // The troop collection is separate from the two four-person battle teams.
 const troops=battleSource
  .split('local soldiers = {')[1].split('\n}')[0].trim().split('\n')
  .map(line=>JSON.parse(line.trim().replace(/^\{/,'[').replace(/\},?$/,']')));
 if(troops.length!==7||new Set(troops.map(s=>s[7])).size!==7||troops.some(s=>s[2]!=='R'))throw Error('Expected seven national R units');
-function icon(p,id,x,y,h,z,visible=true){
- add(p,node('StarterGui/DefaultUIMain/BtnExit/icon'),{...box(x,y,h,h,z),Icon:'sandboxId://Battle/Troops/Unit'+id+'.png',IsAutoSize:false,Visible:visible,IsNotifyEventStop:false});
-}
-troops.forEach((s,i)=>icon(field+'/Recruit'+(i+1),i+1,0,0,168,11,false));
 require('./story.cjs')({add,node,hud,box,panel,title,button,full,clear,white,gold,patch});
 button(scene+'/Skip',1014,670,146,54,10,'跳过',false,24);
 patch(scene+'/Skip',{Visible:false});
@@ -133,6 +105,6 @@ for(const key of ['Story','Duel','Duel/Shade']){
 for(const key of ['Story/Landscape','Duel/Sea']){
  patch(hud+'/'+key,{...absolute,HRelationLength:640,VRelationLength:360,Size:[1280,720]});
 }
-for(const key of ['Guild','Exit','Entry','Story/Nav','Story/Bottom','Story/Action','Story/Veil','Duel/Field','Duel/ClockPlate','Duel/Clock','Duel/Speed','Duel/Skip','Duel/Sheet','Duel/Result'])patch(hud+'/'+key,absolute);
-for(const key of ['Heading','Rule','Rank','Hint','Map1','Map2'])patch(hud+'/Story/Nav/'+key,origin);
+for(const key of ['Guild','Exit','Entry','Story/Nav','Story/Action','Story/Veil','Duel/Field','Duel/ClockPlate','Duel/Clock','Duel/Speed','Duel/Skip','Duel/Result'])patch(hud+'/'+key,absolute);
+
 };

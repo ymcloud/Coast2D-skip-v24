@@ -1,2 +1,2 @@
-18529;Skin
-18530;Caption
+18526;Skin
+18527;Caption

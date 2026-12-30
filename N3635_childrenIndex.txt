@@ -1,5 +1,5 @@
-18659;Card
-18660;Portrait
-18662;Leader
-18663;Rank
-18664;Story
+18529;Card
+18530;Portrait
+18532;Leader
+18533;Rank
+18534;Story

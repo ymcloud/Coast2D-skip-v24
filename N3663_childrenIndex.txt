@@ -1,6 +1,2 @@
-18671;Heading
-18672;Rank
-18673;Rule
-18674;Hint
-18675;Map1
-18685;Map2
+18542;Heading
+18543;Rank

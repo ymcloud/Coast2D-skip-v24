@@ -30,10 +30,3 @@
 18510;State7
 18515;Shade8
 18516;State8
-18651;Recruit1
-18652;Recruit2
-18653;Recruit3
-18654;Recruit4
-18655;Recruit5
-18656;Recruit6
-18657;Recruit7

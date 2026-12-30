@@ -1,4 +1,4 @@
-18700;World
-18701;Stage
-18702;Enter
-18705;Frame
+18608;World
+18609;Stage
+18610;Enter
+18613;Frame

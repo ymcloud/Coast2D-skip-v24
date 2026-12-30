@@ -1,7 +1,7 @@
 {
   "ClassID": 145,
   "ClassType": "UIImage",
-  "NodeId": "18684",
+  "NodeId": "18547",
   "attribute": [],
   "flags": 0,
   "realNodeName": "Skin",
@@ -44,8 +44,8 @@
     },
     {
       "Size": [
-        218,
-        216
+        264,
+        80
       ]
     },
     {
@@ -92,10 +92,10 @@
       "ClickPass": true
     },
     {
-      "LayoutHRelation": 1
+      "LayoutHRelation": 0
     },
     {
-      "LayoutVRelation": 1
+      "LayoutVRelation": 0
     },
     {
       "LayoutSizeRelation": 0
@@ -122,7 +122,7 @@
       "IsTouchEventBlocked": false
     },
     {
-      "Icon": "sandboxId://Story/ArtPort.png"
+      "Icon": "sandboxId://Story/Royal.png"
     },
     {
       "FillMethod": 0

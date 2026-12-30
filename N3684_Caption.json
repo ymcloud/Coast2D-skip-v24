@@ -29,10 +29,10 @@
       "Name": "Caption"
     },
     {
-      "LayoutHRelation": 1
+      "LayoutHRelation": 0
     },
     {
-      "LayoutVRelation": 1
+      "LayoutVRelation": 0
     },
     {
       "Pivot": [
@@ -44,12 +44,12 @@
       "HRelationLength": 0
     },
     {
-      "VRelationLength": 60
+      "VRelationLength": 0
     },
     {
       "Size": [
-        158,
-        40
+        250,
+        280
       ]
     },
     {
@@ -154,6 +154,6 @@
       ]
     }
   ],
-  "NodeId": "18683",
+  "NodeId": "18546",
   "realNodeName": "Caption"
 }

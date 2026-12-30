@@ -1,0 +1,159 @@
+{
+  "ClassID": 151,
+  "ClassType": "UITextLabel",
+  "attribute": [],
+  "flags": 0,
+  "reflex": [
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Name": "State"
+    },
+    {
+      "LayoutHRelation": 1
+    },
+    {
+      "LayoutVRelation": 1
+    },
+    {
+      "Pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "HRelationLength": 0
+    },
+    {
+      "VRelationLength": 126
+    },
+    {
+      "Size": [
+        212,
+        34
+      ]
+    },
+    {
+      "Visible": true
+    },
+    {
+      "Scale": [
+        1,
+        1
+      ]
+    },
+    {
+      "LayoutSizeRelation": 0
+    },
+    {
+      "WidthRelationLength": 10000000
+    },
+    {
+      "HeightRelationLength": 10000000
+    },
+    {
+      "Active": true
+    },
+    {
+      "Grayed": false
+    },
+    {
+      "Locked": false
+    },
+    {
+      "Rotation": 0
+    },
+    {
+      "LineSize": 0
+    },
+    {
+      "RenderIndex": 6
+    },
+    {
+      "ClickPass": true
+    },
+    {
+      "LineColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "IsTouchEventBlocked": false
+    },
+    {
+      "Title": ""
+    },
+    {
+      "TitleColor": [
+        255,
+        255,
+        248,
+        255
+      ]
+    },
+    {
+      "FillColor": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "TextHAlignment": 1
+    },
+    {
+      "TextVAlignment": 1
+    },
+    {
+      "IsAutoSize": 3
+    },
+    {
+      "FontSize": 25
+    },
+    {
+      "AutoTranslator": false
+    },
+    {
+      "Alpha": 1
+    },
+    {
+      "OutlineEnable": true
+    },
+    {
+      "OutlineSize": 2
+    },
+    {
+      "OutlineColor": [
+        3,
+        12,
+        35,
+        255
+      ]
+    }
+  ],
+  "NodeId": "18588",
+  "realNodeName": "State"
+}

@@ -1,4 +1,3 @@
 18523;Verdict
 18524;Summary
-18525;Home
-18528;Retry
+18525;Retry

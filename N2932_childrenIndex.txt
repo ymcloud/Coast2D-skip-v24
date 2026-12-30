@@ -5,5 +5,4 @@
 18015;Speed
 18521;Shade
 18522;Result
-18531;Sheet
-18711;Skip
+18618;Skip

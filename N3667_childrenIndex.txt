@@ -1,5 +1,0 @@
-18676;Caption
-18677;World
-18678;Gate
-18679;Lock
-18680;Skin

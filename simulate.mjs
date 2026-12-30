@@ -58,7 +58,7 @@ function tree(folder,obj,top=false){
     if(props.Icon?.startsWith('sandboxId://Battle/')){
       fixture.push(dst+'.Icon='+JSON.stringify(props.Icon))
       const path=props.Icon.slice('sandboxId://'.length)
-      assert.match(path,/^Battle\/(Arena|Troops\/Unit[1-7]|(?:Idle|Prop|FX)\/(?:Kaeya|Amber|Lisa|Barbara)_(?:[1-9]|[1-3][0-9]|4[0-8]))\.png$/)
+      assert.match(path,/^Battle\/(Arena|(?:Idle|Prop|FX)\/(?:Kaeya|Amber|Lisa|Barbara)_(?:[1-9]|[1-3][0-9]|4[0-8]))\.png$/)
       const img=fs.readFileSync(join(dir,path))
       assert.equal(img.subarray(1,4).toString(),'PNG')
       assert(img.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',path))),path+' export mismatch')
@@ -69,7 +69,24 @@ function tree(folder,obj,top=false){
   }
 }
 tree(join(exported,'StarterGui'),'root',true)
-assert.equal(outlinedButtons,20)
+assert.equal(outlinedButtons,15)
+assert.equal((source.match(/\.Click:Connect\(/g)||[]).length,1,'Only feedback.bind may subscribe directly')
+for(const path of ['Story/Tap.ogg',...['Liyue','Inazuma','Sumeru','Fontaine','Natlan','Snezhnaya'].map(k=>'Story/Regions/'+k+'.png')]){
+  const file=fs.readFileSync(join(dir,path))
+  assert(file.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',path))))
+  if(projectMatch) assert(file.equals(fs.readFileSync(join(project,'assets','sandbox_assets',path))))
+  if(path.endsWith('ogg'))assert.equal(file.toString('ascii',0,4),'OggS')
+}
+for(const name of ['Sheet','Result/Home',...['Score','Blue','Red','Back','Pause','Stats','Info','Effects','Feed','Speed','Clock'].map(key=>'Field/'+key)]){
+  for(const ext of ['', '.json'])assert(!fs.existsSync(join(exported,'StarterGui/CoastHUD/Duel',name+ext)),name+' is obsolete')
+}
+assert(!source.includes('Story/Versus.png')&&!fs.existsSync(join(dir,'Import/sandbox/assets/Story/Versus.png')))
+for(const name of ['Victory','Empty','Lit','Coin','Crystal']){
+  const file='Story/Settlement/'+name+'.png',img=fs.readFileSync(join(dir,file))
+  assert(img.equals(fs.readFileSync(join(dir,'Import/sandbox/assets',file))))
+  if(projectMatch)assert(img.equals(fs.readFileSync(join(project,'assets/sandbox_assets',file))))
+  assert(source.includes('{"sandboxId://'+file+'",'+img.readUInt32BE(16)+','+img.readUInt32BE(20)+'}'))
+}
 for(const key of ['Ribbon','Team','TierR','TierSR','Hall','Frame','Pyro','Hydro','Anemo','Electro','Dendro','Cryo','Geo','Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7']){
   const file='Story/Gallery/'+key+'.png'
   const bytes=fs.readFileSync(join(dir,file))
@@ -77,7 +94,7 @@ for(const key of ['Ribbon','Team','TierR','TierSR','Hall','Frame','Pyro','Hydro'
   if(projectMatch)assert(bytes.equals(fs.readFileSync(join(project,'assets','sandbox_assets',file))),file+' project mismatch')
   assert(source.includes('{"sandboxId://'+file+'",'+bytes.readUInt32BE(16)+','+bytes.readUInt32BE(20)+'}'),file)
 }
-for(const key of ['ArtPortOn','ArtTempleOn','ArtDisabled','Royal','Voyage','Flow','Polaris','Nightfall','Ledger','Banner','Versus','Jade','Ruby','Socket','Azure','Divider','Footfall']){
+for(const key of ['ArtPortOn','ArtTempleOn','ArtDisabled','Royal','RoyalGold','Voyage','Flow','Polaris','Nightfall','Ledger','Banner','Jade','Ruby','Socket','Azure','Divider','Footfall']){
   const path=join('Story',key+'.png')
   const img=fs.readFileSync(join(dir,path))
   assert(img.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',path))),path+' export mismatch')
@@ -94,7 +111,7 @@ for(const file of fs.readdirSync(join(dir,'Story','Worlds'))){
   assert(bytes.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',part))),part+' export mismatch')
   if(projectMatch)assert(bytes.equals(fs.readFileSync(join(project,'assets','sandbox_assets',part))),part+' project mismatch')
 }
-assert.equal(images.size,440,'Missing battle images')
+assert.equal(images.size,433,'Missing battle images')
 for(let id=1;id<=7;id++)for(const layer of id===7?['Body','Weapon','FX']:['Body','Weapon']){
   const size=layer==='FX'?128:320, count=layer==='FX'?24:48
   const distinct=new Set()
@@ -110,7 +127,7 @@ for(let id=1;id<=7;id++)for(const layer of id===7?['Body','Weapon','FX']:['Body'
   }
   assert.equal(distinct.size,count,'Repeated frames U'+id+layer)
 }
-assert.equal(images.size,1136)
+assert.equal(images.size,1129)
 for(let i=1;i<=7;i++)for(const layer of ['Body','Weapon','FX']){
   const distinct=new Set()
   for(let f=1;f<=21;f++){
@@ -125,7 +142,7 @@ for(let i=1;i<=7;i++)for(const layer of ['Body','Weapon','FX']){
   }
   assert(distinct.size>=20,'Repeated basic frames U'+i+layer+' '+distinct.size)
 }
-assert.equal(images.size,1577)
+assert.equal(images.size,1570)
 function verifySequence(name,count,w,h,folder="Combat"){
   const distinct=new Set()
   for(let i=1;i<=count;i++){
@@ -144,12 +161,12 @@ for(const name of ['Kaeya','Amber','Lisa','Barbara']){
   for(const layer of name==='Barbara'?['Body','FX']:['Body','Weapon','FX'])verifySequence(name+layer,21,480,384)
 }
 for(const type of ['Frost','Flame','Volt','Tide','Leaf','Bullet','Mend']){
-  verifySequence(type+'Shot',8,192,96)
+  if(type!=='Mend')verifySequence(type+'Shot',8,192,96)
   verifySequence(type+'Hit',10,192,192)
 }
 verifySequence('PaimonIdle',48,256,256,'Pets')
 verifySequence('PaimonFX',24,128,128,'Pets')
-assert.equal(images.size,2006)
+assert.equal(images.size,1991)
 for(const name of ["Kaeya","Amber","Lisa","Barbara","U1","U2","U3","U4","U5","U6","U7"]){
  const [w,h]=name.startsWith('U')?[280,280]:[320,256]
  verifySequence(name+'Body',24,w,h,'Ultimate')
@@ -164,10 +181,16 @@ for(const [name,[w,h]] of Object.entries({"Focus":[320,82],"WardShell":[320,320]
  const parts=["Focus","Orbit","WardShell","Bulwark","StoneWard"].includes(name)?2:1
  verifySequence(name,parts,w,h/parts,'Auras')
 }
-assert.equal(images.size,2651)
+assert.equal(images.size,2636)
 for(const e of ['Pyro','Hydro','Anemo','Electro','Dendro','Cryo','Geo'])verifySequence(e,1,960,200,'CutIn')
 for(const n of ['Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7'])verifySequence(n,3,320,272,'CutIn')
-assert.equal(images.size,2691)
+assert.equal(images.size,2676)
+for(let i=1;i<=15;i++)verifySequence('M'+i,4,384,384,'Hilichurls')
+for(let i=1;i<=8;i++){
+  verifySequence('Mob'+i+'Shot',1,192,96,'Hilichurls')
+  verifySequence('Mob'+i+'Hit',1,192,192,'Hilichurls')
+}
+assert.equal(images.size,2752)
 let sounds=0
 for(const name of ['Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7']){
   for(const cue of ['Attack','Hit','Burst','Fast']){
@@ -180,25 +203,15 @@ for(const name of ['Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6
 }
 for(const base of [dir,join(dir,'Import','sandbox','assets'),...(projectMatch?[join(project,'assets','sandbox_assets')]:[])]) {
   const files=fs.readdirSync(join(base,'Battle'),{recursive:true}).filter(f=>f.endsWith('.png')).map(f=>'Battle/'+f.replaceAll('\\','/'))
-  assert.deepEqual(files.filter(f=>!images.has(f)&&f!=='Battle/Troops/Unit8.png'),[],'Unexpected battle textures')
+  assert.deepEqual(files.filter(f=>!images.has(f)),[],'Unexpected battle textures')
 }
 const tick=Number(process.argv[2])
 const level=Number(process.argv[3]??1)
 const seed=Number(process.argv[4]??1234)
 assert([1,100,10000,100000].includes(level)&&Number.isInteger(seed)&&seed>0&&seed<2147483647)
 assert(Number.isInteger(tick)&&tick>=0&&tick<=1200)
-const overlap=process.argv[5]==='--overlap-preview'
-const skipPreview=process.argv[5]==='--skip-preview'
-const phone=skipPreview||overlap||process.argv[5]==='--focus-preview'
-const preview=process.argv[5]==='--world-preview'
 const code='local sampleTick,sampleLevel,sampleSeed='+[tick,level,seed].join(',')+'\n'+text(join(dir,'mcp','scenario.lua'))
-  .replace('actors=party',()=>preview?text(join(dir,'mcp','world-preview.lua')):'actors=party')
-  .replace('-- Change the same live tree',()=>phone?'skipPreview='+skipPreview+';overlapPreview='+overlap+'\n'+text(join(dir,'Art/Ultimate/Phone.lua'))+'\n--':'--')
   .replace('-- NODES',()=>fixture.join('\n')).replace('-- GAME',()=>source)
-if(process.argv[5]==='--pace-fixture'){
-  process.stdout.write(code.split('actors=party')[0])
-  process.exit(0)
-}
 const L=lauxlib.luaL_newstate()
 for(const [name,fn] of [['_G','base'],['math','math'],['string','string'],['table','table']]){
   lauxlib.luaL_requiref(L,bytes(name),lualib['luaopen_'+fn],1)
@@ -212,28 +225,15 @@ if(lauxlib.luaL_dostring(L,bytes(code))!==lua.LUA_OK){
   const msg=str(lua.lua_tostring(L,-1)),line=Number(msg.match(/\]:(\d+):/)?.[1])
   throw Error(msg+' '+(code.split('\n')[line-1]||''))
 }
-if(phone){
-  fs.mkdirSync(join(dir,'Art','CutIn'),{recursive:true})
-  const frames=JSON.parse(str(lua.lua_tostring(L,-1)))
-  assert.equal(frames.length,skipPreview?2:186)
-  fs.writeFileSync(join(dir,skipPreview?'Art/CutIn/Skip.json':overlap?'Art/Ultimate/Overlap.json':'Art/Ultimate/Frames.json'),JSON.stringify(frames))
-  lua.lua_close(L)
-  process.exit(0)
-}
-if(preview){
-  const frames=JSON.parse(str(lua.lua_tostring(L,-1)))
-  assert.equal(frames.length,180)
-  assert(frames.every(row=>row.length===frames[0].length))
-  fs.writeFileSync(join(dir,'WorldPreview.html'),text(join(dir,'mcp','world-preview.html')).replace('TRACKS',()=>JSON.stringify(frames)))
-  lua.lua_close(L)
-  process.exit(0)
-}
 const [event,summary,frames1,frames2,clock,phase,feed,...units]=str(lua.lua_tostring(L,-1)).split('\n')
+lua.lua_getglobal(L,bytes("mobReport"))
+const monsterEncounters=str(lua.lua_tostring(L,-1)).trim().split('\n')
+assert.equal(monsterEncounters.length,4)
 lua.lua_close(L)
 const result=event.match(/^\[Battle\] result (.+) (\d+) (\d+):(\d+)$/)
 assert(result&&Number(result[2])<=Number(frames1)&&(frames1-result[2])%16===0,'Unexpected battle result')
 const report={mode:'lua-simulation',projectMatch,exportMatch,checkedNodes:seen.size,images:images.size,sounds,
-  level,seed,checks:['skip-outcome','skip-final-state','skip-once','skip-story','home-only-exit','minimal-hud','corner-speed','audio-roster','audio-frozen','audio-timing','audio-cleanup','main-load',...(level===1?['main-load-retry']:[]),'world-completion','world-breath','world-particles','express-72','express-locked','world-halo','world-tiles','teyvat-motion','world-tap','world-wrap','card-drag','world-swipe','world-fade','responsive-layout','image-buttons','transparent-layout-only','leader-avatar','guild-level-gate','story-stage','story-return','seven-recruits','troop-body-weapon-48','troop-fx-24','troop-fx-toggle','gunner-strike','shield-absorption','shield-refresh-expiry','cryo-self-shield-lane-reset','original-home','restore-starters','showcase','idle-48','props-48','fx-24','fx-toggle','home','start','stats','growth','back','pause','resume','settlement','retry','2x','return-home','exit-callback'],
+  level,seed,monsterEncounters,checks:['story-stars-0-3','zero-repeat','one-to-three','lower-repeat','earned-reload','next-return','last-stage','no-pay-on-failure','save-error','win-layout','C-15-growth','C-four-encounters','C-no-energy','C-restored-tracks','C-no-cast-resources','C-ranged-release','C-skip','skip-outcome','skip-final-state','skip-once','skip-story','home-only-exit','minimal-hud','corner-speed','audio-roster','audio-frozen','audio-timing','audio-cleanup','main-load',...(level===1?['main-load-retry']:[]),'world-completion','stage-gate','stage-stars','stage-scroll-1000','stage-zero-star-unlock','win-equal-buttons','world-breath','world-particles','express-72','express-locked','world-halo','world-tiles','teyvat-motion','world-tap','world-wrap','card-drag','world-swipe','world-fade','responsive-layout','image-buttons','transparent-layout-only','leader-avatar','guild-level-gate','story-stage','story-return','seven-recruits','troop-body-weapon-48','troop-fx-24','gunner-strike','shield-absorption','shield-refresh-expiry','cryo-self-shield-lane-reset','original-home','restore-starters','showcase','idle-48','props-48','fx-24','home','start','actor-stats','growth','back','no-battle-sheet','cutin-replace','cutin-hold','cast-rate-lock','settlement','retry','2x','return-home','exit-callback'],
   summary,verdict:result[1],gameSeconds:Number(result[2])/20,presentationSeconds:(frames1-result[2])/20,casts:(frames1-result[2])/16,frames1x:Number(frames1),frames2x:Number(frames2),
   snapshot:{tick:Math.min(tick,Number(result[2])),clock,phase,feed,barWidth:112,units:units.map((line,i)=>{
     const [name,hp,energy]=line.split('|')
@@ -241,5 +241,5 @@ const report={mode:'lua-simulation',projectMatch,exportMatch,checkedNodes:seen.s
   })}}
 report.checks.push('startup-idle-first-26','team-pet','team-swap','team-vacancy','tier-frames','unified-back','gallery-11','gallery-elements-7','gallery-base-level','gallery-idle-48','gallery-fx-24','gallery-lock','gallery-8-stats','gallery-tap-drag','gallery-resize','gallery-unlock','cast-stop-time','cast-handoff','cast-pause','cast-cleanup','icicle-orbit','lightning-lantern','party-song','skill-targets','follow-shield','ice-strikes','guard-armor','effect-expiry','depth-crossing','split-rings','priority-taunt','same-lane-vs-row')
 if(level===1) report.checks.push('skip-mid-cast','skip-mid-2x','skill-timing-11x60s','eight-simultaneous-casts','shuffle-order')
-report.checks.push('cutin-side','cutin-portrait-3','cutin-wave-9','cutin-cleanup','simultaneous-ko','heal-threshold','skill-11','skill-fx','clash-heal-shield','class-stats','rarity-once','all-11-growth','paimon-idle-48','paimon-stars-24','paimon-charge','paimon-mirror','pet-slots','pet-active-cd','pet-passive','pet-restart','pet-empty','mirror-all-11','mirror-shots','head-bars','loading-screen','lineup-assets','all-skill-predraw','cast-node-pairs','hold-late-body-gear','warm-cache-skip','evicted-front-frame','cache-recheck','late-textures','failed-retry','stale-callback','size-fallback','sr-attacks','shot-8','impact-10','aoe-hits','projectile-cleanup','heal-ward','basic-21','basic-fx-toggle','basic-projectile-release','basic-impact','basic-recover')
+report.checks.push('cutin-side','cutin-portrait-3','cutin-wave-9','cutin-cleanup','simultaneous-ko','heal-threshold','skill-11','skill-fx','clash-heal-shield','class-stats','rarity-once','all-11-growth','paimon-idle-48','paimon-stars-24','paimon-charge','paimon-mirror','pet-slots','pet-active-cd','pet-passive','pet-restart','pet-empty','mirror-all-11','mirror-shots','head-bars','loading-screen','lineup-assets','all-skill-predraw','cast-node-pairs','hold-late-body-gear','warm-cache-skip','evicted-front-frame','cache-recheck','late-textures','failed-retry','stale-callback','size-fallback','sr-attacks','shot-8','impact-10','aoe-hits','projectile-cleanup','heal-ward','basic-21','basic-projectile-release','basic-impact','basic-recover')
 console.log(JSON.stringify(report))

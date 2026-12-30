@@ -36,20 +36,20 @@
     },
     {
       "Pivot": [
-        0,
-        0
+        0.5,
+        0.5
       ]
     },
     {
-      "HRelationLength": 32
+      "HRelationLength": 0
     },
     {
-      "VRelationLength": 40
+      "VRelationLength": 0
     },
     {
       "Size": [
-        356,
-        400
+        196,
+        96
       ]
     },
     {
@@ -111,6 +111,6 @@
       ]
     }
   ],
-  "NodeId": "18670",
+  "NodeId": "18541",
   "realNodeName": "Nav"
 }

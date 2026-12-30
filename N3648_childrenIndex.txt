@@ -1,2 +1,2 @@
-18703;Caption
-18704;Skin
+18611;Caption
+18612;Skin

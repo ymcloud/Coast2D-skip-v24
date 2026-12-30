@@ -1,1 +1,6 @@
-18682;Pick
+18545;Pick
+18548;Star1
+18549;Star2
+18550;Star3
+18551;Lock
+18552;State
