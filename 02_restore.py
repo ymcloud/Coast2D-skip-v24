@@ -20,7 +20,7 @@ def verify():
         if not f.is_file() or f.is_symlink() or f.stat().st_size!=int(item['bytes']) or digest(f)!=item['sha256']:fail('missing or modified '+name)
         files.add(name.casefold())
         paths.add(rel.casefold())
-    if len(rows)!=3980 or sum(i['restore_as'].startswith('Import/') for i in rows)!=3784:fail('incomplete file index')
+    if len(rows)!=4353 or sum(i['restore_as'].startswith('Import/') for i in rows)!=4156:fail('incomplete file index')
     print('Verified',len(rows),'files',flush=True)
     return rows
 def node():
@@ -60,7 +60,7 @@ def test(rows,dest,levels):
     game=dest/'Coast2D'
     compare(rows,game/'Import')
     for lv in levels:
-        data=run(game,'--max-old-space-size=256','mcp/simulate.mjs','149',str(lv),'1234',report=True)
+        data=run(game,'--max-old-space-size=512','mcp/simulate.mjs','149',str(lv),'1234',report=True)
         result=json.loads(data.decode('utf-8'))
         ref=json.loads((root/('Check_'+str(lv)+'.json')).read_text(encoding='utf-8'))
         for key in ['monsterEncounters','level','snapshot','summary','gameSeconds','presentationSeconds','casts','frames1x','frames2x','images','sounds','checks','exportMatch']:

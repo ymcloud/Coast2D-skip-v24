@@ -1,0 +1,43 @@
+{
+  "ClassID": 84,
+  "ClassType": "Script",
+  "attribute": [],
+  "flags": 0,
+  "reflex": [
+    {
+      "Enabled": true
+    },
+    {
+      "SyncMode": 0
+    },
+    {
+      "LocalSyncFlag": 0
+    },
+    {
+      "ResourceDynamicLoad": false
+    },
+    {
+      "IgnoreSafeMode": false
+    },
+    {
+      "ResourceLoadMode": 0
+    },
+    {
+      "Labels": []
+    },
+    {
+      "Name": "CoastPractice"
+    },
+    {
+      "Scriptid": 0
+    },
+    {
+      "Mode": 1
+    },
+    {
+      "Luafile": ""
+    }
+  ],
+  "NodeId": "18623",
+  "realNodeName": "CoastPractice"
+}

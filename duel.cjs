@@ -47,7 +47,7 @@ const battleSource=require('node:fs').readFileSync(require('node:path').join(__d
 const rosterText=battleSource.split('local heroes = {')[1].split('\n}')[0];
 const rows=rosterText.trim().split('\n').map(line=>JSON.parse(line.trim().replace(/^\{/,'[').replace(/\},?$/,']')));
 const gradeColors={R:[127,206,255,255],SR:[224,174,255,255],SSR:gold};
-if(rows.length!==4||rows.slice(0,4).some(s=>!gradeColors[s[2]]))throw Error('Invalid battle roster or rarity');
+if(rows.length!==JSON.parse(battleSource.match(/^local artNames=(.*)$/m)[1].replace('{','[').replace('}',']')).length||rows.some(s=>!gradeColors[s[2]]))throw Error('Invalid battle roster or rarity');
 const names=rows.map(s=>s[0]);
 title(field+'/ShowTitle',0,-306,580,52,8,'潮汐队    ·    待机展示',27,gold,{Visible:false});
 names.slice(0,4).forEach((name,i)=>{

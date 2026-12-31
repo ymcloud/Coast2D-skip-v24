@@ -11,8 +11,11 @@ const text=p=>fs.readFileSync(p,'utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\
 const relative='StartPlayer/StarterPlayerScripts/CoastUI.lua'
 const source=[text(join(dir,'CoastUI.lua')),text(join(dir,'UIAssets.lua')),text(join(dir,'Battle.lua'))].join('\n')
 const installed=join(project,'data','scriptFiles','game',relative)
-const projectMatch=!!process.env.COAST_PROJECT&&fs.existsSync(installed)&&source===text(installed)
-const exportMatch=source===text(join(exported,relative))
+const serverPath='ServerScriptService/CoastPractice.lua'
+const serverSource=text(join(dir,'CoastPractice.lua'))
+const liveServer=join(project,'data','scriptFiles','game',serverPath)
+const projectMatch=!!process.env.COAST_PROJECT&&fs.existsSync(installed)&&source===text(installed)&&fs.existsSync(liveServer)&&text(liveServer)===serverSource
+const exportMatch=source===text(join(exported,relative))&&text(join(exported,serverPath))===serverSource
 const fixture=[],seen=new Set(),images=new Set()
 let outlinedButtons=0
 function checkButton(folder,key){
@@ -87,7 +90,7 @@ for(const name of ['Victory','Empty','Lit','Coin','Crystal']){
   if(projectMatch)assert(img.equals(fs.readFileSync(join(project,'assets/sandbox_assets',file))))
   assert(source.includes('{"sandboxId://'+file+'",'+img.readUInt32BE(16)+','+img.readUInt32BE(20)+'}'))
 }
-for(const key of ['Ribbon','Team','TierR','TierSR','Hall','Frame','Pyro','Hydro','Anemo','Electro','Dendro','Cryo','Geo','Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7']){
+for(const key of ['Ribbon','Team','TierR','TierSR','TierSSR','Diluc','Jean','Venti','Klee','Xingqiu','Xiangling','Ningguang','Yaoyao','Zhongli','Hutao','Xiao','Keqing','Hall','Frame','Pyro','Hydro','Anemo','Electro','Dendro','Cryo','Geo','Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7']){
   const file='Story/Gallery/'+key+'.png'
   const bytes=fs.readFileSync(join(dir,file))
   assert(bytes.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',file))),file+' export mismatch')
@@ -191,7 +194,26 @@ for(let i=1;i<=8;i++){
   verifySequence('Mob'+i+'Hit',1,192,192,'Hilichurls')
 }
 assert.equal(images.size,2752)
+for(const key of ['Diluc','Jean','Venti','Klee','Xingqiu','Xiangling','Ningguang','Yaoyao','Zhongli','Hutao','Xiao','Keqing']){
+  verifySequence(key,4,320,320,'Idle')
+  verifySequence(key,3,320,272,'CutIn')
+  verifySequence(key+'Body',4,480,384)
+  verifySequence(key+'Body',8,320,256,'Ultimate')
+  verifySequence(key+'FX',4,256,256,'Ultimate')
+  verifySequence(key+'Hit',3,192,192)
+  verifySequence(key+(['Klee','Venti','Ningguang','Yaoyao'].includes(key)?'Shot':'Slash'),1,192,['Venti','Ningguang'].includes(key)?96:192)
+}
+assert.equal(images.size,3076)
 let sounds=0
+for(const name of ['Kaeya','Amber','Lisa','Barbara','Diluc','Jean','Venti','Klee','Xingqiu','Xiangling','Ningguang','Yaoyao','Zhongli','Hutao','Xiao','Keqing']){
+  for(const cue of ['Voice','VoiceFast']){
+    const p='Battle/Audio/'+name+'_'+cue+'.ogg', b=fs.readFileSync(join(dir,p))
+    assert(b.subarray(0,4).toString()==='OggS'&&b.includes(Buffer.from('vorbis')),p)
+    assert(b.equals(fs.readFileSync(join(dir,'Import','sandbox','assets',p))),p+' export mismatch')
+    if(projectMatch)assert(b.equals(fs.readFileSync(join(project,'assets','sandbox_assets',p))),p+' project mismatch')
+    sounds++
+  }
+}
 for(const name of ['Kaeya','Amber','Lisa','Barbara','U1','U2','U3','U4','U5','U6','U7']){
   for(const cue of ['Attack','Hit','Burst','Fast']){
     const p='Battle/Audio/'+name+'_'+cue+'.ogg', b=fs.readFileSync(join(dir,p))
@@ -211,6 +233,7 @@ const seed=Number(process.argv[4]??1234)
 assert([1,100,10000,100000].includes(level)&&Number.isInteger(seed)&&seed>0&&seed<2147483647)
 assert(Number.isInteger(tick)&&tick>=0&&tick<=1200)
 const code='local sampleTick,sampleLevel,sampleSeed='+[tick,level,seed].join(',')+'\n'+text(join(dir,'mcp','scenario.lua'))
+  .replace('-- PRACTICE_SERVER',()=>serverSource.replace('local fullRoster={}', 'local fullRoster={[900001]=true}'))
   .replace('-- NODES',()=>fixture.join('\n')).replace('-- GAME',()=>source)
 const L=lauxlib.luaL_newstate()
 for(const [name,fn] of [['_G','base'],['math','math'],['string','string'],['table','table']]){
@@ -231,15 +254,16 @@ const monsterEncounters=str(lua.lua_tostring(L,-1)).trim().split('\n')
 assert.equal(monsterEncounters.length,4)
 lua.lua_close(L)
 const result=event.match(/^\[Battle\] result (.+) (\d+) (\d+):(\d+)$/)
-assert(result&&Number(result[2])<=Number(frames1)&&(frames1-result[2])%16===0,'Unexpected battle result')
+assert(result&&Number(result[2])<=Number(frames1)&&(frames1-result[2])%22===0,'Unexpected battle result')
 const report={mode:'lua-simulation',projectMatch,exportMatch,checkedNodes:seen.size,images:images.size,sounds,
-  level,seed,monsterEncounters,checks:['story-stars-0-3','zero-repeat','one-to-three','lower-repeat','earned-reload','next-return','last-stage','no-pay-on-failure','save-error','win-layout','C-15-growth','C-four-encounters','C-no-energy','C-restored-tracks','C-no-cast-resources','C-ranged-release','C-skip','skip-outcome','skip-final-state','skip-once','skip-story','home-only-exit','minimal-hud','corner-speed','audio-roster','audio-frozen','audio-timing','audio-cleanup','main-load',...(level===1?['main-load-retry']:[]),'world-completion','stage-gate','stage-stars','stage-scroll-1000','stage-zero-star-unlock','win-equal-buttons','world-breath','world-particles','express-72','express-locked','world-halo','world-tiles','teyvat-motion','world-tap','world-wrap','card-drag','world-swipe','world-fade','responsive-layout','image-buttons','transparent-layout-only','leader-avatar','guild-level-gate','story-stage','story-return','seven-recruits','troop-body-weapon-48','troop-fx-24','gunner-strike','shield-absorption','shield-refresh-expiry','cryo-self-shield-lane-reset','original-home','restore-starters','showcase','idle-48','props-48','fx-24','home','start','actor-stats','growth','back','no-battle-sheet','cutin-replace','cutin-hold','cast-rate-lock','settlement','retry','2x','return-home','exit-callback'],
-  summary,verdict:result[1],gameSeconds:Number(result[2])/20,presentationSeconds:(frames1-result[2])/20,casts:(frames1-result[2])/16,frames1x:Number(frames1),frames2x:Number(frames2),
+  level,seed,monsterEncounters,checks:['practice-drag','practice-scroll','practice-swap','practice-both-sides','practice-pets','practice-cloud-restore','practice-skip-retry','practice-timeout','practice-invalid','practice-user-isolation','story-stars-0-3','zero-repeat','one-to-three','lower-repeat','earned-reload','next-return','last-stage','no-pay-on-failure','save-error','win-layout','C-15-growth','C-four-encounters','C-no-energy','C-restored-tracks','C-no-cast-resources','C-ranged-release','C-skip','skip-outcome','skip-final-state','skip-once','skip-story','home-only-exit','minimal-hud','corner-speed','audio-roster','audio-frozen','audio-timing','audio-cleanup','main-load',...(level===1?['main-load-retry']:[]),'world-completion','stage-gate','stage-stars','stage-scroll-1000','stage-zero-star-unlock','win-equal-buttons','world-breath','world-particles','express-72','express-locked','world-halo','world-tiles','teyvat-motion','world-tap','world-wrap','card-drag','world-swipe','world-fade','responsive-layout','image-buttons','transparent-layout-only','leader-avatar','guild-level-gate','story-stage','story-return','seven-recruits','troop-body-weapon-48','troop-fx-24','gunner-strike','shield-absorption','shield-refresh-expiry','cryo-self-shield-lane-reset','original-home','restore-starters','showcase','idle-48','props-48','fx-24','home','start','actor-stats','growth','back','no-battle-sheet','cutin-replace','cutin-hold','cast-rate-lock','settlement','retry','2x','return-home','exit-callback'],
+  summary,verdict:result[1],gameSeconds:Number(result[2])/20,presentationSeconds:(frames1-result[2])/20,casts:(frames1-result[2])/22,frames1x:Number(frames1),frames2x:Number(frames2),
   snapshot:{tick:Math.min(tick,Number(result[2])),clock,phase,feed,barWidth:112,units:units.map((line,i)=>{
     const [name,hp,energy]=line.split('|')
     return {team:i<4?'潮汐队':'暮影队',name,hpWidth:Number(hp),energyWidth:Number(energy)}
   })}}
-report.checks.push('startup-idle-first-26','team-pet','team-swap','team-vacancy','tier-frames','unified-back','gallery-11','gallery-elements-7','gallery-base-level','gallery-idle-48','gallery-fx-24','gallery-lock','gallery-8-stats','gallery-tap-drag','gallery-resize','gallery-unlock','cast-stop-time','cast-handoff','cast-pause','cast-cleanup','icicle-orbit','lightning-lantern','party-song','skill-targets','follow-shield','ice-strikes','guard-armor','effect-expiry','depth-crossing','split-rings','priority-taunt','same-lane-vs-row')
-if(level===1) report.checks.push('skip-mid-cast','skip-mid-2x','skill-timing-11x60s','eight-simultaneous-casts','shuffle-order')
+report.checks.push('startup-idle-first-38','team-pet','team-swap','team-vacancy','tier-frames','unified-back','gallery-23','liyue-8-casts','liyue-skip','liyue-stone','liyue-fields','liyue-cloud','swords-cooldown','hutao-healing','xiao-hp-floor','radish-lowest','jade-retarget','gallery-filter-combined','gallery-no-results','gallery-no-playback','account-roster','account-isolation','ssr-lock','ssr-frames','ssr-mirror','ssr-simultaneous','ssr-pulses','ssr-skip','gallery-elements-7','gallery-base-level','gallery-idle-48','gallery-fx-24','gallery-lock','gallery-8-stats','gallery-tap-drag','gallery-resize','gallery-unlock','cast-stop-time','cast-handoff','cast-pause','cast-cleanup','icicle-orbit','lightning-lantern','party-song','skill-targets','follow-shield','ice-strikes','guard-armor','effect-expiry','depth-crossing','split-rings','priority-taunt','same-lane-vs-row')
+if(level===1) report.checks.push('gallery-auto-idle-8','full-energy-same-tick','basic-resume','full-hp-healers','vortex-all','vortex-absorb-transfer','skip-mid-cast','skip-mid-2x','skill-timing-15x60s','eight-simultaneous-casts','shuffle-order')
 report.checks.push('cutin-side','cutin-portrait-3','cutin-wave-9','cutin-cleanup','simultaneous-ko','heal-threshold','skill-11','skill-fx','clash-heal-shield','class-stats','rarity-once','all-11-growth','paimon-idle-48','paimon-stars-24','paimon-charge','paimon-mirror','pet-slots','pet-active-cd','pet-passive','pet-restart','pet-empty','mirror-all-11','mirror-shots','head-bars','loading-screen','lineup-assets','all-skill-predraw','cast-node-pairs','hold-late-body-gear','warm-cache-skip','evicted-front-frame','cache-recheck','late-textures','failed-retry','stale-callback','size-fallback','sr-attacks','shot-8','impact-10','aoe-hits','projectile-cleanup','heal-ward','basic-21','basic-projectile-release','basic-impact','basic-recover')
+report.checks.push('stone-grayscale','stone-frozen-gear','stone-restore','pet-toggle-both','pet-dual-save','pet-dual-bonus','voice-actor','voice-tail','voice-fast','voice-cleanup')
 console.log(JSON.stringify(report))

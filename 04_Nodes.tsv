@@ -19,6 +19,7 @@ N2922_MaterialService.json	MaterialService	49	MaterialService
 N2923_Players.json	Players	3	Players
 N2924_PluginsService.json	PluginsService	74	PluginsService
 N2925_SceneMgr.json	SceneMgr	75	SandboxSceneMgrService
+N43_3371_CoastPractice.json	ServerScriptService/CoastPractice	18623	Script
 N2926_ServerScriptService.json	ServerScriptService	30	ServerScriptService
 N2927_ServerStorage.json	ServerStorage	29	ServerStorage
 N2928_SoundService.json	SoundService	25	SoundService

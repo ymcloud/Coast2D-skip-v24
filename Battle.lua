@@ -20,10 +20,22 @@ local classStats={
     ["法师"]={max=800, atk=133,def=32, speed=58, crit=12,critDmg=175,charge=89,dodge=4},
     ["辅助"]={max=980, atk=82, def=53, speed=69, crit=5, critDmg=150,charge=139,dodge=6}
 }
-local rarityPercent={C=80,R=100,SR=106}
+local rarityPercent={C=80,R=100,SR=106,SSR=112}
 -- 同职业内用取舍区分专精，未列出的属性沿用职业基准。
 local specialties={
     ["标准"]={},
+    ["行秋"]={max=-36,atk=-6,def=5,speed=3,charge=9},
+    ["香菱"]={max=-96,atk=3,def=-7,speed=6,charge=-22,dodge=2},
+    ["凝光"]={max=34,atk=-6,def=5,speed=-3,crit=3,charge=11},
+    ["瑶瑶"]={max=95,atk=-8,def=3,speed=-6,charge=-20},
+    ["钟离"]={max=90,atk=8,def=-4,speed=-5,charge=-17},
+    ["胡桃"]={max=95,atk=-2,def=-12,speed=3,crit=6,charge=-5},
+    ["魈"]={max=-85,atk=9,def=-9,speed=7,crit=7,charge=-17,dodge=3},
+    ["刻晴"]={max=-105,atk=-3,def=-8,speed=14,crit=9,charge=13,dodge=4},
+    ["破晓"]={max=-50,atk=11,def=-5,speed=-9,crit=6,critDmg=10,charge=12},
+    ["风佑"]={max=110,atk=7,def=10,speed=4,charge=-11,dodge=-1},
+    ["风弦"]={max=-25,atk=-3,def=-2,speed=4,crit=-3,charge=-11,dodge=3},
+    ["火花"]={max=25,atk=-6,def=2,speed=4,crit=3,critDmg=-5,charge=-13,dodge=2},
     ["防御型"]={max=80,atk=-5,def=8,speed=-4,crit=-2,charge=-19,dodge=-1},
     ["重装枪兵"]={max=60,atk=-3,def=6,speed=-3,crit=-1,charge=-32,dodge=-1},
     ["速攻枪兵"]={max=-80,atk=-2,def=-6,speed=8,crit=3,charge=12,dodge=2},
@@ -34,29 +46,42 @@ local specialties={
 }
 -- 技能消耗也是蓝条上限。攻速单位为百分之一次/秒。
 local heroes = {
-    {"凯亚","战士","SR","凛冽轮舞","frost","防御型",80},
-    {"安柏","射手","SR","箭雨","rain","标准",80},
+    {"凯亚","战士","SR","凛冽轮舞","frost","防御型",85},
+    {"安柏","射手","SR","箭雨","rain","标准",90},
     {"丽莎","法师","SR","蔷薇的雷光","rose","标准",100},
-    {"芭芭拉","辅助","SR","闪耀奇迹♪","heal","标准",90}
+    {"芭芭拉","辅助","SR","闪耀奇迹♪","heal","标准",95},
+    {"迪卢克","战士","SSR","黎明","dawn","破晓",80},
+    {"琴","辅助","SSR","蒲公英之风","breeze","风佑",110},
+    {"温迪","射手","SSR","风神之诗","vortex","风弦",120},
+    {"可莉","法师","SSR","轰轰火花","sparks","火花",95},
+    {"行秋","战士","SR","古华剑·裁雨留虹","swords","行秋",85},
+    {"香菱","战士","SR","旋火轮","wheel","香菱",105},
+    {"凝光","法师","SR","天权崩玉","jade","凝光",80},
+    {"瑶瑶","辅助","SR","玉颗珊珊月中落","radish","瑶瑶",105},
+    {"钟离","护卫","SSR","天星","meteor","钟离",115},
+    {"胡桃","战士","SSR","安神秘法","spirit","胡桃",95},
+    {"魈","战士","SSR","靖妖傩舞","mask","魈",105},
+    {"刻晴","战士","SSR","天街巡游","thunder","刻晴",80}
 }
 local soldiers = {
-    {"西风骑士","护卫","R","骑士守护","guard","标准",80,"蒙德","125% 攻击，嘲讽 2.5 秒，自身减伤 35%"},
+    {"西风骑士","护卫","R","骑士守护","guard","标准",90,"蒙德","125% 攻击，嘲讽 2.5 秒，自身减伤 35%"},
     {"千岩军","战士","R","千岩列阵","formation","重装枪兵",75,"璃月","285% 攻击，自身防御提升 50%，持续 4 秒"},
     {"幕府足轻","战士","R","三连刺","triple","速攻枪兵",75,"稻妻","65%、72%、93% 三连刺"},
     {"巡林员","射手","R","林间狙击","snipe","游猎",80,"须弥","锁定残血，275% 攻击，无视闪避"},
     {"女警卫","射手","R","精准铳击","pierce","重铳",95,"枫丹","315% 攻击，忽略 25% 防御"},
     {"削羽人","战士","R","赤羽连斩","feather","轻刃",75,"纳塔","近身挥动锯齿剑，连续造成 105%、135% 攻击伤害。"},
-    {"冰铳重卫士","护卫","R","霜甲压制","frostgun","冰铳重装",85,"至冬","获得生命上限 10% 的冰甲，持续 6 秒。"}
+    {"冰铳重卫士","护卫","R","霜甲压制","frostgun","冰铳重装",90,"至冬","获得生命上限 10% 的冰甲，持续 6 秒。"}
 }
 -- 元素跟随角色的战斗设定，特效资源名与元素独立。
 do
-    local byKind={frost="冰",rain="火",rose="雷",heal="水",guard="风",formation="岩",
+    local byKind={swords="水",wheel="火",jade="岩",radish="草",meteor="岩",spirit="火",mask="风",thunder="雷",
+        dawn="火",breeze="风",vortex="风",sparks="火",frost="冰",rain="火",rose="雷",heal="水",guard="风",formation="岩",
         triple="雷",snipe="草",pierce="水",feather="火",frostgun="冰"}
     for _,group in ipairs({heroes,soldiers}) do
         for _,s in ipairs(group) do s.element=assert(byKind[s[5]],"Missing element: "..s[1]) end
     end
 end
--- 按前上、前下、后上、后下配置，0 为该位置的初始 SR，-1..-4 指定 SR，1..7 指定士兵，101..115 为丘丘人。
+-- 按前上、前下、后上、后下配置，0 为该位置的初始 SR，-1..-16 指定英雄，1..7 指定士兵，101..115 为丘丘人。
 -- C 怪物独立于冒险团成员。编号从 101 开始，不进入抽取、图鉴和上阵列表。
 -- 名称、职业、元素、生命/攻击/防御基准、攻速、暴击、暴伤、闪避、命中图、音色。
 local hilichurls={}
@@ -187,9 +212,9 @@ local function troopTrack(parent,id,key,layer,z,attack)
 end
 -- 普攻与飞行物独立播放。坐标记录第 7 帧发射点，相对各自画布中心。
 local releaseTips={[4]={110,12},[5]={101,-6},[7]={139,22}}
-local heroTips={[2]={116,5},[3]={92,-86},[4]={103,-57}}
-local artNames={"Kaeya","Amber","Lisa","Barbara"}
-local heroKinds={"Frost","Flame","Volt","Tide"}
+local heroTips={[11]={110,-26},[12]={108,-32},[7]={122,-14},[8]={110,-33},[2]={116,5},[3]={92,-86},[4]={103,-57}}
+local artNames={"Kaeya","Amber","Lisa","Barbara","Diluc","Jean","Venti","Klee","Xingqiu","Xiangling","Ningguang","Yaoyao","Zhongli","Hutao","Xiao","Keqing"}
+local heroKinds={"Frost","Flame","Volt","Tide","Diluc","Jean","Venti","Klee","Xingqiu","Xiangling","Ningguang","Yaoyao","Zhongli","Hutao","Xiao","Keqing"}
 local troopKinds={[4]="Leaf",[5]="Bullet",[7]="Frost"}
 local function element(a,kind)
     if kind=="heal" then return "Mend" end
@@ -237,7 +262,7 @@ end
 for i=1,4 do originals[i].basic=heroAttack(originals[i].body,i) end
 -- 人物贴图可以共用，但不能共用当前帧、可见性和动画播放位置。
 local function visual(i,code)
-    if code==-i then return originals[i] end
+    if i<=4 and code==-i then return originals[i] end
     local key=i.."_"..(code>0 and "R" or "H")..math.abs(code)
     if variants[key] then return variants[key] end
     local v={}
@@ -247,6 +272,16 @@ local function visual(i,code)
         v.body=holder("Mob"..key,168,11)
         v.pose=combatTrack(v.body,"Pose","M"..id,4,size,size,1,"Hilichurls")
         for _,pic in ipairs(v.pose) do pic.Position=Vector2.new(84,84+65-size/3) end
+
+    elseif code<=-5 then
+        local name=artNames[-code]
+        v.body=holder("Unit"..key,168,11)
+        v.pose=combatTrack(v.body,"Idle",name,4,168,168,1,"Idle")
+        v.basic={body=combatTrack(v.body,"Basic",name.."Body",4,252,201.6,1)}
+        if code==-5 or code==-6 or (code<=-9 and code~=-11 and code~=-12) then
+            v.basic.fx=combatTrack(v.body,"Slash",name.."Slash",1,134,134,3)
+            v.basic.fx[1].Position=Vector2.new(163,84)
+        end
     elseif code>0 then
         v.body=holder("Unit"..key,168,11)
         local function make(name,layer,z,basic) return troopTrack(v.body,code,name,layer,z,basic) end
@@ -270,7 +305,8 @@ local shots,bursts={},{}
 local function getShot(key,a)
     local token=key.."_"..a.id
     if not shots[token] then
-        shots[token]=combatTrack(field,token.."Flight",key.."Shot",a.monster and 1 or 8,104,52,43,a.monster and "Hilichurls" or "Combat")
+        local single=a.compact
+        shots[token]=combatTrack(field,token.."Flight",key.."Shot",(a.monster or single) and 1 or 8,(key=="Klee" or key=="Yaoyao") and 54 or 104,(key=="Klee" or key=="Yaoyao") and 54 or 52,43,a.monster and "Hilichurls" or "Combat")
     end
     return shots[token]
 end
@@ -279,7 +315,9 @@ local function newBurst(key)
     bursts[key]=pool
     local copy=#pool+1
     local mob=key:sub(1,3)=="Mob"
-    local track=combatTrack(field,key.."Splash"..copy.."_",key.."Hit",mob and 1 or 10,108,108,45,mob and "Hilichurls" or "Combat")
+    local short=false
+    for i=5,#heroKinds do if key==heroKinds[i] then short=true break end end
+    local track=combatTrack(field,key.."Splash"..copy.."_",key.."Hit",mob and 1 or short and 3 or 10,108,108,45,mob and "Hilichurls" or "Combat")
     if copy>1 then
         for _,image in ipairs(track) do image.Icon=deferred[image] deferred[image]=nil end
     end
@@ -287,10 +325,10 @@ local function newBurst(key)
     return track
 end
 -- 大招特效单独挂在战场层，直接复用该角色已经预载的帧。每条轨迹仅占一个节点。
-local combat={pending={},events={},sprites={},skip=child(duel,"Skip"),skipping=false}
+local combat={pending={},events={},sprites={},skip=child(duel,"Skip"),skipping=false,castDuration=1.1}
 -- 本地 2D 战斗音效。节点仅由客户端创建，不修改系统或 SoundService 的总音量。
 do
-    local sound={bank={},playing={},locked=false}
+    local sound={bank={},playing={},locked=false,lines={}}
     combat.sound=sound
     local function warnOnce(key)
         if sound.warned then return end
@@ -304,6 +342,8 @@ do
     end
     function sound.reset()
         for _,slot in ipairs(sound.playing) do stop(slot) end
+        for _,slot in ipairs(sound.lines) do stop(slot) end
+        sound.lines={}
         stop(sound.voice)
         sound.playing,sound.voice={},nil
         sound.locked=false
@@ -316,6 +356,12 @@ do
         if ok then slot.held=on end
     end
     function sound.update(dt)
+        -- 语音按实际播放时间收尾，不跟随战斗计时或下一次时停。
+        for i=#sound.lines,1,-1 do
+            local s=sound.lines[i]
+            s.left=s.left-dt
+            if s.left<=0 then table.remove(sound.lines,i) end
+        end
         if sound.locked then return end
         for i=#sound.playing,1,-1 do
             local slot=sound.playing[i]
@@ -361,51 +407,72 @@ do
         for _,slot in ipairs(sound.playing) do freeze(slot,sound.locked) end
         if not a or not a.sounds then return end
         local v=a.sounds[rate==2 and "Fast" or "Burst"]
-        if play(v,.72) then
+        local line=a.lines and a.lines[rate==2 and "VoiceFast" or "Voice"]
+        if line then
+            for i=#sound.lines,1,-1 do
+                local prev=sound.lines[i]
+                if prev==line then
+                    stop(prev)
+                    table.remove(sound.lines,i)
+                else
+                    prev.node.Volume=.27
+                end
+            end
+            if play(line,.90) then
+                line.left=line.duration
+                sound.lines[#sound.lines+1]=line
+            else line=nil end
+        end
+        if play(v,line and .28 or .72) then
             sound.voice=v
         end
     end
-    local durations={Attack=.335,Hit=.27,Burst=.8,Fast=.4}
+    local durations={Attack=.335,Hit=.27,Burst=.8,Fast=.4,Voice=2.3,VoiceFast=1.2}
     function sound.plan(job,content,ready)
         local keep,planned={},{}
-        for _,a in ipairs(party) do
-            a.sounds=nil
-            if not a.empty and not job.showOnly then
-                local key=a.monster and a.monster.sound or (a.recruit and "U"..a.troopId or artNames[a.art])
-                local bankKey=a.monster and "Mob"..key or key
-                if not keep[bankKey] then
-                    keep[bankKey]=sound.bank[bankKey] or {}
-                    local clips=a.monster and {"Attack","Hit"} or {"Attack","Hit","Burst","Fast"}
-                    for _,part in ipairs(clips) do
-                        local path="sandboxId://Battle/Audio/"..key.."_"..part..".ogg"
-                        local slot=keep[bankKey][part]
-                        if not slot then
-                            local ok,node=pcall(function()
-                                local node=SandboxNode.new("Sound",game:GetService("WorkSpace"))
-                                node.Name="Combat_"..key.."_"..part
-                                node.IsLoop=false
-                                node.PlayOnRemove=false
-                                node.SoundPath=path
-                                return node
-                            end)
-                            if ok and node then
-                                slot={node=node,key=key.."_"..part,duration=durations[part]}
-                                keep[bankKey][part]=slot
-                            else warnOnce(key) end
-                        end
-                        if slot and not planned[path] then
-                            planned[path]=true
-                            job.audioCount=(job.audioCount or 0)+1
-                            if ready(path,slot) then
-                                job.audioHits=(job.audioHits or 0)+1
-                            else
-                                job.audio=job.audio or {}
-                                job.audio[#job.audio+1]={path=path,slot=slot}
-                            end
+        local function preload(bankKey,key,clips)
+            if not keep[bankKey] then
+                keep[bankKey]=sound.bank[bankKey] or {}
+                for _,part in ipairs(clips) do
+                    local path="sandboxId://Battle/Audio/"..key.."_"..part..".ogg"
+                    local slot=keep[bankKey][part]
+                    if not slot then
+                        local ok,node=pcall(function()
+                            local node=SandboxNode.new("Sound",game:GetService("WorkSpace"))
+                            node.Name="Combat_"..key.."_"..part
+                            node.IsLoop=false
+                            node.PlayOnRemove=false
+                            node.SoundPath=path
+                            return node
+                        end)
+                        if ok and node then
+                            slot={node=node,key=key.."_"..part,duration=durations[part]}
+                            keep[bankKey][part]=slot
+                        else warnOnce(key) end
+                    end
+                    if slot and not planned[path] then
+                        planned[path]=true
+                        job.audioCount=(job.audioCount or 0)+1
+                        if ready(path,slot) then
+                            job.audioHits=(job.audioHits or 0)+1
+                        else
+                            job.audio=job.audio or {}
+                            job.audio[#job.audio+1]={path=path,slot=slot}
                         end
                     end
                 end
-                a.sounds=keep[bankKey]
+            end
+            return keep[bankKey]
+        end
+        for _,a in ipairs(party) do
+            a.sounds,a.lines=nil,nil
+            if not a.empty and not job.showOnly then
+                local hero=a.art and artNames[a.art]
+                local key=a.monster and a.monster.sound or (a.recruit and "U"..a.troopId or hero)
+                if a.art and a.art>4 then key=({[5]="U6",[6]="Kaeya",[7]="U4",[8]="Amber",[9]="Kaeya",[10]="U6",[11]="U2",[12]="Barbara",[13]="U2",[14]="U6",[15]="U3",[16]="U3"})[a.art] end
+                a.sounds=preload(a.monster and "Mob"..key or key,key,a.monster and {"Attack","Hit"} or {"Attack","Hit","Burst","Fast"})
+                -- 台词只按真实角色绑定，绝不沿用共用音效的角色名。
+                if hero then a.lines=preload("Line"..hero..a.side,hero,{"Voice","VoiceFast"}) end
             end
         end
         for k,clips in pairs(sound.bank) do
@@ -452,7 +519,30 @@ do
         return pending==0
     end
 end
+-- 只改本次定格的身体和武器图片。记录节点本身，换人或复用帧之前恢复。
+function combat.clearStone(a)
+    if not a.stonePics then return end
+    for _,pic in ipairs(a.stonePics) do pic.Grayed=false end
+    a.stonePics=nil
+end
+function combat.freezeStone(a)
+    local pics={}
+    local function freezeTrack(t)
+        if not t or not t.shown then return end
+        local pic=t[t.index]
+        pic.Grayed=true
+        pics[#pics+1]=pic
+    end
+    freezeTrack(a.pose)
+    freezeTrack(a.prop)
+    if a.basic then
+        freezeTrack(a.basic.body)
+        freezeTrack(a.basic.weapon)
+    end
+    a.stonePics=pics
+end
 local function clearCombat()
+    for _,a in ipairs(party) do combat.clearStone(a) end
     combat.sound.reset()
     if combat.hideCut then combat.hideCut() end
     if combat.queue then combat.closeCast(true) combat.queue=nil end
@@ -472,7 +562,12 @@ local function equip()
     for i,a in ipairs(party) do
         if a.body then a.body.Visible=false end
         if a.aura then a.aura.Visible=false end
-        local code=(i<=4 and lineup or enemyLineup)[a.slot]
+        local code
+        if combat.practice then
+            code=combat.practice.units[a.side][a.slot]
+        else
+            code=(i<=4 and lineup or enemyLineup)[a.slot]
+        end
         a.empty=code==false
         if a.empty then code=0 end
         if code==0 then code=-a.slot end
@@ -485,7 +580,9 @@ local function equip()
         a.cut=nil
         child(a.stat,"EnergyTrack").Visible=not a.monster
         a.mana.Visible=false
-        a.melee=(s[2]=="护卫" or s[2]=="战士") and a.kind~="frostgun"
+        a.ssr=s[3]=="SSR"
+        a.compact=code<=-5
+        a.melee=(a.kind=="breeze" or s[2]=="护卫" or s[2]=="战士") and a.kind~="frostgun"
         a.recruit=code>0
         a.troopId=a.recruit and code or nil
         a.art=not a.recruit and -code or nil
@@ -498,6 +595,7 @@ local function equip()
         if i<=4 then
             local card=child(field,"Card"..(i-1))
             child(card,"Text").Visible=not a.recruit
+            child(card,"Text").TitleColor=a.ssr and ColorQuad.new(255,214,109,255) or ColorQuad.new(224,174,255,255)
             child(card,"Text").Title=(s[3] or "").."   "..a.name
             child(card,"Reserve").Visible=a.recruit
             child(card,"Reserve").Title=s[3].."   "..a.name
@@ -518,6 +616,10 @@ local function poseFrame(id,seconds)
     return 1+(math.floor(seconds*24+0.000001)+(id-1)*10)%48
 end
 -- 对齐 21 帧的出手与伤害判定。只切换贴图，不改战斗步长或攻击间隔。
+function combat.idleKey(k)
+    -- 2 秒呼吸，闭眼两拍。整段使用固定脚底的独立手绘姿态。
+    return k<=11 and 1 or k<=24 and 2 or k<=31 and 4 or k<=33 and 3 or k<=40 and 4 or 1
+end
 local function selectLayer(t,k,show)
     if not t then return end
     if t.shown==show and (not show or t.index==k) then return end
@@ -532,7 +634,7 @@ local function preparePetViews(showOnly)
     for side=1,-1,-2 do
         local anchor=child(field,side==1 and "PetLeft" or "PetRight")
         anchor.Visible=false
-        local pet=petLineup[side]
+        local pet=(combat.practice and combat.practice.pets or petLineup)[side]
         local show=not showOnly and pet and pet.name=="派蒙"
         if show and not petViews[side] then
             petViews[side]={root=anchor,
@@ -566,7 +668,7 @@ local function emitHit(key,b,side)
 end
 local function flight(a,now)
     local m=a.motion
-    if a.hp<=0 or not m or a.melee or m.kind=="rain" or m.kind=="rose" or m.kind=="heal" then return end
+    if (a.compact and m and m.kind~="basic") or a.hp<=0 or not m or a.melee or m.kind=="rain" or m.kind=="rose" or m.kind=="heal" then return end
     local elapsed=now-m.start
     local release=math.max(1,math.floor(m.half*3/7))
     if elapsed<release or elapsed>=m.half then return end
@@ -598,7 +700,7 @@ local function flight(a,now)
     -- 192×96 图里的弹头位于 (144,48)，显示时距中心 26 像素。
     local scale=m.kind=="basic" and 1 or 1.6
     t[f].Scale=Vector2.new(scale,scale)
-    local tip=a.monster and 41 or 26
+    local tip=a.monster and 41 or (key=="Klee" or key=="Yaoyao") and 8 or (key=="Venti" or key=="Ningguang") and 43 or 26
     pos(t[f],x-tip*scale*dx/length,y-tip*scale*vy/length)
     t.live=true
     selectLayer(t,f,true)
@@ -694,9 +796,10 @@ function combat.wrap(id,key,v,dy,w,h,alpha,ground)
 end
 function combat.inArea(kind,main,v)
     if v.hp<=0 or v.side~=main.side then return false end
-    if kind=="rain" or kind=="frostgun" then return main.slot%2==v.slot%2 end
-    if kind=="frost" then return (v.slot>2)==(main.slot>2) end
-    if kind=="heal" then return true end
+    if kind=="rain" or kind=="frostgun" or kind=="dawn" then return main.slot%2==v.slot%2 end
+    if kind=="frost" or kind=="sparks" then return (v.slot>2)==(main.slot>2) end
+    if kind=="wheel" or kind=="spirit" then return (v.slot>2)==(main.slot>2) end
+    if kind=="meteor" or kind=="thunder" or kind=="heal" or kind=="vortex" then return true end
     return main==v
 end
 function combat.crosshair(id,b,major,p)
@@ -718,7 +821,10 @@ function combat.cue(a,f,k)
     local m=a.motion
     local b=m.victim
     local p=(f-1)/23
-    if m.kind=="heal" then
+    if m.kind=="mask" or m.kind=="swords" then
+        combat.crosshair("CastTarget"..a.id,a,true,p)
+    elseif m.kind=="heal" or m.kind=="breeze" then
+        if m.kind=="breeze" then combat.crosshair("CastTarget"..b.id,b,true,p) end
         for _,v in ipairs(party) do
             if v.side==a.side and v.hp>0 and v~=a then
                 combat.fx("CastTarget"..v.id,a.ult.fx[k],v.drawX,v.drawY+25,170,170,v.body.RenderIndex-1,.8*math.sin(p*math.pi))
@@ -779,7 +885,9 @@ function combat.contactsFX(a,now)
         if t>=1 then a.contacts[id]=nil
         elseif t>=0 then
             local alpha=math.min(1,(1-t)*2.2)
-            if e.kind=="guard" then
+            if e.kind=="vortex" or e.kind=="breeze" then
+                combat.crosshair(key,b,false,t)
+            elseif e.kind=="guard" then
                 combat.wrap(key,"Focus",b,58,160+30*t,45+6*t,alpha,true)
             elseif e.kind=="frost" then
                 local w=126+36*math.sin(t*math.pi)
@@ -793,16 +901,54 @@ function combat.contactsFX(a,now)
             elseif e.kind=="rose" then
                 combat.fx(key,combat.fields.Fracture,b.drawX,b.drawY+1,159,161,b.body.RenderIndex-1,alpha)
             else
-                local k=math.min(9,3+math.floor(t*7))
+                local k=a.compact and math.min(4,1+math.floor(t*4)) or math.min(9,3+math.floor(t*7))
                 local q=combat.fx(key,a.ult.fx[k],b.drawX,b.drawY+25,178,140,b.body.RenderIndex+3,alpha*.78)
                 if q then q.Scale=Vector2.new(a.side,1) end
             end
         end
     end
 end
+function combat.liyueField(a,now,u,f)
+    local x,y,z=a.drawX,a.drawY,a.body.RenderIndex
+    if a.kind=="wheel" and a.fieldAt and now-a.fieldAt<86 then
+        local t=(now-a.fieldAt)*math.pi/10
+        combat.fx("Wheel"..a.id,u.fx[2+math.floor(now/4)%2],x+42*math.cos(t),y+28+22*math.sin(t),
+            216,105,z+(math.sin(t)>0 and 2 or -1),.88)
+    elseif a.kind=="swords" and now<a.swordsUntil then
+        combat.fx("Swords"..a.id,u.fx[2],x-40*a.side,y-8+6*math.sin(now*.2),142,160,z-1,.91)
+    elseif a.kind=="mask" and now<a.maskUntil then
+        combat.fx("Mask"..a.id,u.fx[2+math.floor(now/5)%2],x,y-24,192,206,z-1,.84)
+    end
+end
+
 function combat.spellEffects(a,now)
     local u=a.ult
     if not u then return end
+    if a.compact then
+        local dt=now-(a.fieldAt or -1000)
+        local f=1+math.floor(dt/4)%4
+        if a.hp>0 and a.art>=9 then combat.liyueField(a,now,u,f)
+        elseif a.kind=="dawn" and a.hp>0 and tick<(a.infusion or 0) then
+            local q=combat.fx("Brand"..a.id,a.basic.fx[1],a.drawX+a.side*42,a.drawY+29,88,68,a.body.RenderIndex+1,.47+.14*math.sin(now*.7))
+            q.Scale=Vector2.new(a.side,1)
+        elseif a.kind=="breeze" and dt<85 then
+            for _,v in ipairs(party) do
+                if v.side==a.side and v.hp>0 then
+                    combat.fx("Dandelion"..a.id.."_"..v.id,u.fx[f],v.drawX,v.drawY+9,174,145,v.body.RenderIndex-1,math.min(.88,(85-dt)/8))
+                end
+            end
+        elseif a.kind=="vortex" and dt<64 and a.eye then
+            for _,v in ipairs(party) do
+                if combat.inArea("vortex",a.eye,v) then
+                    combat.fx("Cyclone"..a.id.."_"..v.id,u.fx[f],v.drawX,v.drawY+12,188,166,
+                        v.body.RenderIndex-1,math.min(.82,(64-dt)/8),dt*7)
+                end
+            end
+        elseif a.kind=="sparks" and a.hp>0 and dt<69 then
+            combat.fx("Clover"..a.id,u.fx[f],a.drawX-a.side*56,a.drawY-51,86,86,a.body.RenderIndex+1,.96)
+        end
+        return
+    end
     if a.frostAt and a.hp>0 and now-a.frostAt<160 then
         local dt=now-a.frostAt
         combat.wrap("Orbit"..a.id,"Orbit",a,23,238+7*math.sin(dt*.43),84,.8+.12*math.cos(dt*.43))
@@ -861,6 +1007,10 @@ local function renderCombat()
         if not showcase then
             combat.statusFX(a,now)
             combat.contactsFX(a,now)
+            if a.hp>0 and a.stoneBy and tick<a.stoneUntil then
+                local u=a.stoneBy.ult
+                if u then combat.fx("Stone"..a.id,u.fx[3],a.drawX,a.drawY+46,152,96,a.body.RenderIndex+1,.76) end
+            end
             combat.spellEffects(a,now)
         end
     end
@@ -877,7 +1027,7 @@ local function renderCombat()
                     t.start=nil
                 else
                     local phase=f
-                    if #t==1 then f=1 end
+                    if #t==1 then f=1 elseif #t==3 then f=1+math.floor((phase-1)*.3) end
                     t[f].RenderIndex=t.target.body.RenderIndex+4
                     t[f].Alpha=.78
                     local size=1
@@ -908,6 +1058,15 @@ local function attackLayers(a,k,settled)
         else
             f=1+math.min(20,math.floor(elapsed*10/m.half+0.5))
         end
+    end
+    if a.compact then
+        local strike=a.melee and 10 or 7
+        local n=f<4 and 1 or f<strike and 2 or f<15 and 3 or 4
+        selectLayer(a.pose,combat.idleKey(k),not attacking)
+        selectLayer(a.basic.body,n,attacking)
+        selectLayer(a.basic.fx,1,attacking and f>=strike and f<16)
+        if a.basic.fx and attacking then a.basic.fx[1].Alpha=math.max(0,1-math.abs(f-12)/5) end
+        return
     end
     if a.monster then
         -- 弩箭和法球在抬手帧离手，近战的挥击在命中帧到达。
@@ -947,10 +1106,16 @@ local function attackLayers(a,k,settled)
 end
 local function layers(a,x,y,settled)
     if not a.pose then return end
+    local stone=not showcase and not settled and a.stoneBy and tick<a.stoneUntil
+    if a.stonePics then
+        if stone then return end
+        combat.clearStone(a)
+    end
     local k=poseFrame(a.slot,tick/20+remainder)
     if a.idleStart then k=poseFrame(1,(tick-a.idleStart)/20+remainder) end
     attackLayers(a,k,settled)
-    if a.recruit or (not settled and a.motion and a.motion.kind=="basic") then return end
+    if stone then combat.freezeStone(a) end
+    if a.compact or a.recruit or (not settled and a.motion and a.motion.kind=="basic") then return end
     local rateFX=({15,20,20,15})[a.art]
     display(a.fx,1+(math.floor(tick*rateFX/20)+a.slot*3)%24)
     local p=anchors[a.art][k]
@@ -959,6 +1124,9 @@ local function layers(a,x,y,settled)
 end
 -- 大招独立演出时钟。人物、武器和术式各占一层，复用原容器的朝向。
 combat.castLayout={
+    swords={0,0,183},wheel={40,16,209},jade={78,-8,204},radish={75,0,179},
+    meteor={125,-31,250},spirit={83,-18,208},mask={0,0,194},thunder={98,-7,226},
+    dawn={106,-10,232},breeze={0,8,201},vortex={105,-45,187},sparks={88,-70,148},
     frost={16,49,238}, rain={86,-42,170}, rose={83,-36,166}, heal={5,39,195},
     guard={77,10,156}, formation={95,19,180}, triple={105,2,198},
     snipe={84,-6,156}, pierce={98,-6,155}, feather={89,0,196}, frostgun={148,9,196},
@@ -970,9 +1138,9 @@ function combat.bindUltimate(a)
         local name=a.art and artNames[a.art] or "U"..a.troopId
         local w,h=a.recruit and 235.2 or 252,a.recruit and 235.2 or 201.6
         local layout=combat.castLayout[a.kind]
-        u={body=combatTrack(a.body,"Cast",name.."Body",24,w,h,4,"Ultimate"),
-           fx=combatTrack(a.body,"Spell",name.."FX",9,layout[3],a.kind=="frost" and 78 or layout[3],a.kind=="frost" and 3 or 6,"Ultimate")}
-        if a.art~=4 then u.weapon=combatTrack(a.body,"CastGear",name.."Weapon",24,w,h,5,"Ultimate") end
+        u={body=combatTrack(a.body,"Cast",name.."Body",a.compact and 8 or 24,w,h,4,"Ultimate"),
+           fx=combatTrack(a.body,"Spell",name.."FX",a.compact and 4 or 9,layout[3],a.kind=="frost" and 78 or layout[3],a.kind=="frost" and 3 or 6,"Ultimate")}
+        if not a.compact and a.art~=4 then u.weapon=combatTrack(a.body,"CastGear",name.."Weapon",24,w,h,5,"Ultimate") end
         for _,pic in ipairs(u.fx) do pos(pic,84+layout[1],84+layout[2]) end
         if a.kind=="rain" then
             u.area=combatTrack(a.body,"RainFall","DownpourFX",9,160,160,1,"Ultimate")
@@ -1014,13 +1182,13 @@ do
     name.RenderIndex=154
     name.IsTouchEventBlocked=false
     local current,tailActor,tailTime
-    local bannerDuration=1.1
+    local bannerDuration=combat.castDuration+.30
     function combat.bindCut(a,sequence)
         local key=a.art and artNames[a.art] or "U"..a.troopId
         local e=assert(elements[a.element])
         if not portraits[key] then
             portraits[key]=combatTrack(field,"Portrait"..key,key,3,208,176,153,"CutIn",140)
-            waves[key]=combatTrack(field,"Wave"..key,key.."FX",9,250,a.kind=="frost" and 51 or 98,152,"Ultimate",140)
+            waves[key]=combatTrack(field,"Wave"..key,key.."FX",a.compact and 4 or 9,250,a.kind=="frost" and 51 or 98,152,"Ultimate",140)
         end
         if not slashes[e] then
             slashes[e]=combatTrack(field,"Slash"..e,e,1,636,126,151,"CutIn",140)
@@ -1064,7 +1232,7 @@ do
         end
         local w=1-.38*intro+.028*flash-.23*out
         draw(c.slash,1,29+318*w-12*intro,131,w,1-.28*intro-.26*out,1)
-        draw(c.wave,k,175+t*395-32*intro,143-2*math.sin(t*math.pi),1.33+.55*flash,1,.68)
+        draw(c.wave,math.min(k,#c.wave),175+t*395-32*intro,143-2*math.sin(t*math.pi),1.33+.55*flash,1,.68)
         local scale=.93+.065*t+.06*flash-.13*intro-.08*out
         draw(c.face,f<=5 and 1 or f<=18 and 2 or 3,(dir==1 and 185 or 221)-17*intro+9*t-14*out,191-88*scale,scale,scale,1)
         pos(name,edge+dir*((dir==1 and 436 or 460)-54*intro-25*out),143)
@@ -1075,7 +1243,7 @@ do
     end
     -- 收招后仅横幅继续退场。新演出复用同一个位置，不排队、不延长时停。
     function combat.finishCut(a)
-        if current and current==a.cut then tailActor,tailTime=a,.8 end
+        if current and current==a.cut then tailActor,tailTime=a,combat.castDuration end
     end
     function combat.advanceCut(delta)
         if not tailActor then return end
@@ -1086,12 +1254,17 @@ do
 end
 function combat.showFrame()
     local a=combat.queue[1]
-    local f=math.min(24,1+math.floor(combat.elapsed*30+.000001))
+    local f=math.min(24,1+math.floor(combat.elapsed*24/combat.castDuration+.000001))
     local k=1+math.floor((f-1)*9/24)
     local u=a.ult
-    local ready=combat.playable(u.body[f]) and (not u.weapon or combat.playable(u.weapon[f]))
+    local pose=f
+    if a.compact then
+        pose=1+math.floor((f-1)/3)
+        k=math.min(4,1+math.floor(math.max(0,f-8)/4))
+    end
+    local ready=combat.playable(u.body[pose]) and (not u.weapon or combat.playable(u.weapon[f]))
     if ready then
-        selectLayer(u.body,f,true)
+        selectLayer(u.body,pose,true)
         selectLayer(u.weapon,f,true)
         selectLayer(a.pose,1,false)
         selectLayer(a.prop,1,false)
@@ -1102,7 +1275,21 @@ function combat.showFrame()
     end
     local fxReady=(combat.playable(u.fx[k]) and (not u.front or combat.playable(u.front[k])))
     if fxReady then
-        u.fx[k].Alpha=math.min(1,(f-1)/5,(24-f)/5)
+        u.fx[k].Alpha=math.min(1,math.max(0,(f-(a.compact and 7 or 1))/5),(24-f)/5)
+        if a.compact and a.kind~="breeze" and a.kind~="mask" and a.kind~="swords" then
+            local b=a.motion.victim
+            local p=math.min(1,math.max(0,(f-10)/10))
+            if a.kind=="vortex" then p=math.min(1,p*1.6) end
+            local dest=b
+            if a.kind=="dawn" then
+                for _,v in ipairs(party) do
+                    if v.hp>0 and v.side==b.side and v.slot>2 and v.slot%2==b.slot%2 then dest=v end
+                end
+            end
+            local dx=(dest.drawX-a.drawX)*a.side
+            local dy=dest.drawY-a.drawY
+            pos(u.fx[k],84+76*(1-p)+dx*p,84-38*(1-p)+dy*p)
+        end
         selectLayer(u.fx,k,true)
         if u.front then
             u.front[k].Alpha=u.fx[k].Alpha
@@ -1189,7 +1376,7 @@ function combat.syncEnergy(a)
 end
 local function bars(a)
     local live=a.hp>0
-    if not live then a.motion=nil end
+    if not live then a.motion=nil combat.clearStone(a) end
     if combat.skipping then return end
     a.stat.Visible=live
     a.body.Visible=live
@@ -1227,6 +1414,7 @@ function combat.resolve()
             local dealt=r.damage-absorbed
             local lost=math.min(b.hp,dealt)
             b.hp=math.min(b.max,math.max(0,b.hp-dealt+r.heal))
+            if r.drain and b.hp>0 then b.hp=math.max(1,b.hp-r.drain) end
             if lost>0 and b.hp>0 then b.shake=tick+4 end
             if lost>0 and b.hp>0 and not b.monster then
                 local recent=b.recent
@@ -1247,6 +1435,7 @@ function combat.resolve()
                     b.shieldUntil=tick+120
                     b.shieldFlash=tick
                 end
+                if r.stone then b.stoneUntil,b.stoneBy=tick+23,r.stone end
                 if r.guard then b.guard=tick+50 end
                 if r.armor then b.armorUntil=tick+80 end
                 if r.shred then b.shredUntil=tick+80 end
@@ -1267,7 +1456,7 @@ local function target(a,healing,kind)
             local score
             if healing then score=b.hp/b.max
             elseif b.guard>=tick and b.guard>0 then score=-1
-            elseif kind=="snipe" then score=b.hp/b.max
+            elseif kind=="snipe" or kind=="sparks" then score=b.hp/b.max
             else score=(b.slot>2 and 2 or 0)+(same and 0 or 1) end
             if score<best then pick,best=b,score end
         end
@@ -1294,7 +1483,7 @@ local activePets={}
 local function startPets()
     activePets={}
     for side=1,-1,-2 do
-        local pet=petLineup[side]
+        local pet=(combat.practice and combat.practice.pets or petLineup)[side]
         if pet then
             assert(petRarities[pet.rarity],"Invalid pet rarity")
             local skill=assert(petSkills[pet.skill],"Invalid pet skill")
@@ -1320,7 +1509,7 @@ local function friendlySkill(kind)
 end
 local function hit(a,b,scale,kind)
     if not b or b.hp<=0 then return end
-    if kind~="snipe" and math.random()<b.dodge then return end
+    if kind~="snipe" and math.random()<b.dodge then return false end
     combat.sound.cue(a,"Hit",kind~=nil)
     emitHit(element(a,"basic"),b,a.side)
     if kind and kind~="rain" then combat.contact(a,b,kind) end
@@ -1330,14 +1519,68 @@ local function hit(a,b,scale,kind)
     if b.shredUntil>tick then defense=defense*.85 end
     if kind=="pierce" then defense=defense*.75 end
     local r=combat.record(b)
-    r.damage=r.damage+damage(a,b,scale,math.random()<chance,b.guard>=tick and b.guard>0,defense)
+    r.damage=r.damage+damage(a,b,scale*(tick<(b.swordsUntil or 0) and .85 or 1),math.random()<chance,b.guard>=tick and b.guard>0,defense)
     if kind=="rose" then r.shred=true end
+    if kind=="meteor" then r.stone=a end
+    -- 只记录实际命中的元素，下一逻辑步开始为全场风眼染色。
+    if a.element=="水" or a.element=="火" or a.element=="冰" or a.element=="雷" then
+        for _,e in ipairs(combat.events) do
+            if e.kind=="vortex" and not e.absorbed and e.actor.side==a.side and combat.inArea("vortex",e.victim,b) then
+                e.absorbed,e.absorbAt=a.element,tick
+            end
+        end
+    end
+    return true
 end
 -- 已命中的范围技能保留落点。冰棱和近战连段随施法者阵亡而结束。
 function combat.pulse(e)
     local a,b,k=e.actor,e.victim,e.kind
-    if a.hp<=0 and k~="rain" and k~="rose" then return false end
-    if k=="frost" then
+    if a.hp<=0 and k~="rain" and k~="rose" and k~="breeze" and k~="vortex" then return false end
+    if k=="radish" then
+        local ally=target(a,true)
+        if ally then
+            combat.heal(ally,round(a.max*.07))
+            combat.contact(a,ally,k)
+        end
+        hit(a,target(a,false),.32,k)
+    elseif k=="wheel" or k=="jade" or k=="thunder" then
+        if b.hp<=0 then b=target(a,false) e.victim=b end
+        if not b then return false end
+        if k=="jade" then
+            hit(a,b,.48,k)
+        else
+            for _,v in ipairs(party) do
+                if combat.inArea(k,b,v) then
+                    local scale=k=="wheel" and (v==b and .60 or .24) or .12
+                    hit(a,v,scale,k)
+                end
+            end
+            if k=="thunder" and e.index==5 then hit(a,b,.85,k) end
+        end
+
+    elseif k=="breeze" then
+        for _,v in ipairs(party) do
+            if v.side==a.side and v.hp>0 then combat.heal(v,round(a.atk*(e.index==1 and .95 or .25))) end
+        end
+    elseif k=="vortex" then
+        local main
+        for _,v in ipairs(party) do
+            if combat.inArea(k,b,v) and (not main or v==b) then main=v end
+        end
+        if not main then return false end
+        for _,v in ipairs(party) do
+            if combat.inArea(k,b,v) then
+                local boost=e.absorbed and tick>e.absorbAt and .05 or 0
+                hit(a,v,(v==main and .30 or .12)+boost,k)
+            end
+        end
+    elseif k=="sparks" then
+        local focus=target(a,false,"snipe")
+        if not focus then return false end
+        for _,v in ipairs(party) do
+            if combat.inArea(k,focus,v) then hit(a,v,v==focus and .55 or .15,k) end
+        end
+    elseif k=="frost" then
         if e.index>1 then b=target(a,false) end
         if not b then return false end
         hit(a,b,.52,k)
@@ -1371,7 +1614,7 @@ function combat.pulse(e)
     return e.index<=e.count
 end
 function combat.start(a,b,k,count,period,rates)
-    if k=="frost" or k=="rose" then
+    if k=="frost" or k=="rose" or k=="vortex" or k=="breeze" or k=="sparks" then
         for i=#combat.events,1,-1 do
             local v=combat.events[i]
             if v.actor==a and v.kind==k then table.remove(combat.events,i) end
@@ -1394,8 +1637,61 @@ local function impact(a,m)
     end
     if not b then return end
     if kind=="basic" then
-        hit(a,b,1)
+        local masked=tick<(a.maskUntil or 0)
+        hit(a,b,masked and 1.65 or tick<(a.infusion or 0) and 1.30 or 1)
+        if masked then
+            for _,v in ipairs(party) do
+                if v~=b and combat.inArea("wheel",b,v) then hit(a,v,.35,"mask") end
+            end
+            local r=combat.record(a)
+            r.drain=round(a.max*.02)
+        end
+        -- 协同剑雨只响应普通攻击，不能递归触发。共享行秋自己的触发间隔。
+        for _,v in ipairs(party) do
+            if v.side==a.side and v.hp>0 and v.kind=="swords" and tick<v.swordsUntil and
+                v.rainCharges>0 and tick>=v.nextSword and tick>=v.stoneUntil then
+                v.nextSword,v.rainCharges=tick+16,v.rainCharges-1
+                hit(v,b,.68,"swords")
+            end
+        end
         gain(a,5)
+    elseif kind=="swords" then
+        a.swordsUntil,a.rainCharges,a.nextSword=tick+120,6,tick
+    elseif kind=="wheel" then
+        a.fieldAt=tick
+        combat.start(a,b,kind,5,20)
+    elseif kind=="jade" then combat.start(a,b,kind,6,3)
+    elseif kind=="radish" then combat.start(a,b,kind,5,20)
+    elseif kind=="meteor" then
+        for _,v in ipairs(party) do
+            if combat.inArea(kind,b,v) then hit(a,v,.96,kind) end
+        end
+    elseif kind=="spirit" then
+        local amp=a.hp*2<=a.max and 1.4 or 1
+        for _,v in ipairs(party) do
+            if combat.inArea(kind,b,v) and hit(a,v,(v==b and 2.10 or .85)*amp,kind) then
+                combat.heal(a,round(a.max*.07*amp))
+            end
+        end
+    elseif kind=="mask" then
+        a.maskUntil=tick+140
+    elseif kind=="thunder" then combat.start(a,b,kind,5,3)
+
+    elseif kind=="dawn" then
+        a.infusion=tick+80
+        for _,v in ipairs(party) do
+            if combat.inArea(kind,b,v) then hit(a,v,v==b and 1.90 or 1.00,kind) end
+        end
+    elseif kind=="breeze" then
+        a.fieldAt=tick
+        hit(a,b,1.25,kind)
+        combat.start(a,b,kind,5,20)
+    elseif kind=="vortex" then
+        a.fieldAt,a.eye=tick,b
+        combat.start(a,b,kind,6,12)
+    elseif kind=="sparks" then
+        a.fieldAt=tick
+        combat.start(a,b,kind,5,16)
     elseif kind=="guard" then
         combat.record(a).guard=true
         hit(a,b,1.25,kind)
@@ -1427,10 +1723,6 @@ end
 local function launch(a)
     local kind=not a.monster and a.energy>=a.cost and a.kind or "basic"
     local b=target(a,friendlySkill(kind),kind)
-    if kind=="heal" and b and b.hp>b.max*.75 then
-        kind="basic"
-        b=target(a,false)
-    end
     if not b then return end
     if kind~="basic" then a.energy=0 gain(a,0) end
     -- 起手登记自身冰甲，本步同时结算。喷射命中只看敌方选定路线。
@@ -1454,7 +1746,7 @@ local function animate(a)
             m.victim=b
         end
         local f=math.min(n,2*m.half-n)/m.half
-        if a.melee then
+        if a.melee and (not a.compact or m.kind=="basic") then
             local endX=m.clash and (640-a.side*64) or (b.x-a.side*132)
             local stride=f*f*(3-2*f)
             x=x+(endX-x)*stride
@@ -1466,7 +1758,8 @@ local function animate(a)
         if n==m.half then impact(a,m) end
         if n>=2*m.half then
             if a.basic then a.idleStart=tick end
-            a.motion=nil
+            a.motion=m.resume
+            if m.resume then m.resume.start=m.resume.start+n end
         end
     end
     if a.shake>tick then x=x-a.side*3*math.sin((a.shake-tick)*.785398) end
@@ -1564,19 +1857,37 @@ local function step()
         if a.shieldUntil<tick and a.shield>0 then a.shield,a.shieldUntil=0,0 end
         if a.hp>0 then
             gain(a,.25)
-            a.progress=a.progress+a.tempo
+            if tick>=a.stoneUntil then a.progress=a.progress+a.tempo end
         end
     end
     if #activePets>0 then stepPets() end
     for _,a in ipairs(party) do
-        if a.hp>0 and a.progress>=2000 then
+        if a.hp>0 and tick>=a.stoneUntil and a.progress>=2000 and (a.monster or a.energy<a.cost) then
             launch(a)
             a.progress=a.progress-2000
         end
     end
-    for _,a in ipairs(party) do animate(a) end
+    for _,a in ipairs(party) do
+        if tick>=a.stoneUntil then animate(a)
+        elseif a.motion then a.motion.start=a.motion.start+1 end
+    end
     combat.advance()
     combat.resolve()
+    -- 同一逻辑步汇总自然、普攻和受击回能，满能立即起手并占用一次行动。
+    -- 施法前尚未命中的普攻暂停，演出和技能动作结束后从原进度继续。
+    local cast=false
+    for _,a in ipairs(party) do
+        if a.hp>0 and tick>=a.stoneUntil and not a.monster and a.energy>=a.cost then
+            local old=a.motion
+            launch(a)
+            if a.motion and a.motion~=old then
+                if old and old.kind=="basic" and tick-old.start<old.half then a.motion.resume=old end
+                a.progress=a.progress-2000
+                cast=true
+            end
+        end
+    end
+    if cast then combat.resolve() end
     -- 同步结算后重定向还未落地的技能，已释放的箭雨保留原路。
     for _,a in ipairs(party) do
         local m=a.motion
@@ -1777,6 +2088,8 @@ local function start()
         a.armorUntil,a.shredUntil=0,0
         a.shieldFlash,a.contacts=nil,nil
         a.frostAt,a.rainAt,a.roseAt,a.zap,a.songAt=nil,nil,nil,nil,nil
+        a.infusion,a.fieldAt,a.eye=0,nil,nil
+        a.stoneUntil,a.stoneBy,a.swordsUntil,a.rainCharges,a.nextSword,a.maskUntil=0,nil,0,0,0,0
         a.idleStart=nil
         a.motion=nil
         a.stat.RenderIndex=90
@@ -1823,6 +2136,7 @@ local function home()
     story.clearVictory()
     active=false
     duel.Visible=false
+    if combat.practice then combat.practice=nil equip() end
     if story.saved then
         level,enemyLineup=story.saved.level,story.saved.enemies
         story.saved=nil
@@ -1889,12 +2203,12 @@ local function buildPlan(showOnly)
             combat.bindCut(a,sequence)
             sequence(a.basic.body,a.name.." · 普攻",480,384)
             sequence(a.basic.weapon,a.name.." · 攻击武器",480,384)
-            sequence(a.basic.fx,a.name.." · 出手特效",480,384)
+            sequence(a.basic.fx,a.name.." · 出手特效",a.compact and 192 or 480,a.compact and 192 or 384)
         end
     end
     local function effect(key,a)
         if not key then return end
-        if not a.melee and key~="Mend" then sequence(getShot(key,a),"投射物",192,96) end
+        if not a.melee and key~="Mend" then sequence(getShot(key,a),"投射物",192,(key=="Klee" or key=="Yaoyao") and 192 or 96) end
         sequence(bursts[key] and bursts[key][1] or newBurst(key),"命中特效",192,192)
     end
     for _,a in ipairs(party) do
@@ -1983,7 +2297,7 @@ local function makeLoadUI()
     local retry,again=button("Retry","重新加载",true)
     local ui={root=root,staging=warmup,fill=fill,back=back,cancel=cancel,retry=retry,again=again}
     local tips={
-        "满能量后，下次行动自动施放技能。",
+        "能量充满时，角色立即施放大招。",
         "充能越高，每次获得的能量越多。",
         "战斗中可以随时切换到两倍速。"
     }
@@ -3510,7 +3824,7 @@ do
         root.Visible=false
         root.Pivot=Vector2.new(0,0)
         pos(root,0,0)
-        local g={root=root,link=link,rows={},mode="rank",down=true,pick=1,offset=1,slots={}}
+        local g={root=root,link=link,rows={},lastHero="Kaeya",pick=1,offset=1,slots={}}
         story.gallery=g
         local bg=art(root,"Hall","Gallery/Hall",0,0,1672,941,0)
         local page=panel(root,"Page",1280,720,2)
@@ -3520,14 +3834,15 @@ do
         feedback.targets[back]={compass}
         local heading=text(head,"Heading","角色图鉴",183,39,193,40,white)
         local tally=text(head,"Count","",387,40,210,25,gold)
-        local sorts=panel(page,"Sort",680,68,9)
-        local buttons={
-            rank=option(sorts,"Rarity","稀有度",78,34,154,56),
-            role=option(sorts,"Role","职业",228,34,134,56),
-            owned=option(sorts,"Acquired","获取状态",383,34,158,56),
-            stat=option(sorts,"Stats","属性",541,34,146,56),
-            order=option(sorts,"Order","↓",652,34,56,56)
+        local filterBar=panel(page,"Filters",680,68,9)
+        local filters={
+            {field=3,name="稀有度",items={"全部","SSR","SR","R"},control=option(filterBar,"Rarity","稀有度",124,34,204,56)},
+            {field=2,name="职业",items={"全部","护卫","战士","射手","法师","辅助"},control=option(filterBar,"Role","职业",340,34,204,56)},
+            {field="element",name="元素",items={"全部","火","水","风","雷","草","冰","岩"},control=option(filterBar,"Element","元素",556,34,204,56)}
         }
+        for _,f in ipairs(filters) do f.selected=1 end
+        local empty=text(page,"Empty","没有符合条件的角色",640,333,544,32,white,5)
+        empty.Visible=false
         local stage=panel(page,"Stage",480,416,3)
         -- 主加载已绘制首帧。每个角色的首帧保留原节点，不再重设 Icon。
         local idle={pose={},gear={},aura={},bound=0,first={},banks={},recent={}}
@@ -3536,7 +3851,7 @@ do
         pos(warm,4,4)
         bg.RenderIndex=1
         local function beginDisplay(r)
-            local key=(r.owned and "Actor_" or "Locked_")..r.key
+            local key=((r.owned or r.s[3]=="SSR") and "Actor_" or "Locked_")..r.key
             local b=idle.banks[key]
             if not b then
                 local group=panel(stage,key,480,416,1)
@@ -3617,7 +3932,7 @@ do
                 end)
             end
         end
-        local function warmSequence(b,dt)
+        local function finishFrames(b,dt)
             -- 在不透明的图鉴背景后预绘真实播放节点，未知状态不能直接当成已加载。
             for i=#b.pending,1,-1 do
                 local item=b.pending[i]
@@ -3627,7 +3942,7 @@ do
                     item.draws=item.draws+1
                     if item.draws>=2 then
                         q.Visible=false
-                        size(q,item.width,item.width)
+                        size(q,item.width,item.height or item.width)
                         item.asset=nil
                         table.remove(b.pending,i)
                     end
@@ -3641,8 +3956,11 @@ do
                     end
                 end
             end
+        end
+        local function warmSequence(b,dt)
+            finishFrames(b,dt)
             b.budget=math.min(4,b.budget+dt*64)
-            while b.bound<48 and b.budget>=1 and #b.pending<=12 do
+            while b.bound<idle.limit and b.budget>=1 and #b.pending<=12 do
                 local n=b.bound+1
                 queueFrame(b,idle.pose,"Pose",idle.bodyPath,1,n,396)
                 queueFrame(b,idle.gear,"Gear",idle.gearPath,2,n,396)
@@ -3650,11 +3968,11 @@ do
                 b.bound,b.budget=n,b.budget-1
             end
             idle.bound=b.bound
-            if b.bound==48 and #b.pending==0 then
+            if b.bound==idle.limit and #b.pending==0 then
                 b.sequence.Parent=b.group
                 pos(b.sequence,240,208)
                 b.ready=true
-                print("[Gallery] sequence ready "..idle.row.key.." 48/48")
+                print("[Gallery] sequence ready "..idle.row.key.." "..idle.limit.."/"..idle.limit)
             end
         end
         local function readyFrame(q)
@@ -3690,10 +4008,11 @@ do
             idle.bodyPath=base..(r.hero and "Idle/"..r.key or "Troops/"..r.key.."Body").."_"
             idle.gearPath=nil
             idle.fxPath=nil
-            if not r.hero or r.id~=4 then
+            idle.limit=r.hero and r.id>4 and 4 or 48
+            if idle.limit==48 and (not r.hero or r.id~=4) then
                 idle.gearPath=base..(r.hero and "Prop/"..r.key or "Troops/"..r.key.."Weapon").."_"
             end
-            if r.hero or r.id==7 then
+            if idle.limit==48 and (r.hero or r.id==7) then
                 idle.fxPath=base..(r.hero and "FX/"..r.key or "Troops/"..r.key.."FX").."_"
                 idle.fxRate=r.hero and ({15,20,20,15})[r.id] or 12
             end
@@ -3714,6 +4033,7 @@ do
             end
             idle.seconds=(idle.seconds+math.min(dt,.125))%24
             local f=poseFrame(1,idle.seconds)
+            if idle.limit==4 then f=combat.idleKey(f) end
             local j=1+math.floor(idle.seconds*(idle.fxRate or 12)+.000001)%24
             playPose(f,j)
         end
@@ -3752,14 +4072,26 @@ do
         local line1=text(info,"Summary","",337,384,602,23,white)
         local line2=text(info,"Extra","",337,418,602,23,white)
         local descriptions={
+            swords={"6 秒内，我方普攻触发雨帘剑，造成 68% 攻击伤害。","每 0.8 秒至多一次，最多 6 次。自身减伤 15%。"},
+            wheel={"旋火轮每秒命中一次，共 5 次。","主目标每次受 60% 攻击伤害，同排另一人受 24%。"},
+            jade={"发射 6 枚宝石，每枚造成 48% 攻击伤害。","宝石优先追击当前目标，击倒后转向其他敌人。"},
+            radish={"每秒治疗生命比例最低的队友，回复瑶瑶生命上限的 7%。","共 5 轮，每轮对一名敌人造成 32% 攻击伤害。"},
+            meteor={"陨星对敌方全体造成 96% 攻击伤害。","命中后石化 1.1 秒，暂停行动和攻速读条。"},
+            spirit={"同排主副目标受 210% / 85% 攻击伤害，每命中一人回血 7%。","生命不高于 50% 时，伤害与回复提高 40%。"},
+            mask={"戴面具 7 秒，普攻伤害提高 65%，同排另一人受 35%。","强化普攻消耗自身生命上限的 2%，最低保留 1 点。"},
+            thunder={"对全体敌人连续斩击 5 次，每次造成 12% 攻击伤害。","最后对主目标追加 85% 攻击伤害。"},
+
+            dawn={"火鸟对目标造成 190% 攻击伤害，同路另一人受 100%。","火附魔持续 4 秒，普攻伤害提高 30%。"},
+            breeze={"造成 125% 攻击伤害，全队回复琴攻击力的 95%。","之后每秒回复琴攻击力的 25%，持续 4 秒。"},
+            vortex={"全体受击 6 轮，主目标每轮 30%，其余各 12%。","吸收火、水、冰或雷后，每轮每人追加 5% 攻击伤害。"},
+            sparks={"每 0.8 秒追击生命比例最低的敌人，共 5 轮。","每轮造成 55% 攻击伤害，同排另一人受 15%。"},
             frostgun={"获得生命上限 10% 的冰甲，持续 6 秒。","冰铳对主目标造成 150% 攻击伤害，同路其他敌人受 70%。"},
             feather={"对当前目标挥出两次火焰斩击，间隔 0.2 秒。","首击造成 105% 攻击伤害，第二击造成 135%。"},
             frost={"冰棱每秒攻击一次，共 8 次，每次造成 52% 攻击伤害。","与主目标同排的其他敌人每次受 19% 攻击伤害。"},
             rain={"射出 5 轮箭雨，暴击率提高 10 个百分点。","每轮造成 43% 攻击伤害，同路其他敌人受 21%。"},
             rose={"轮流雷击敌方 6 次，每次造成 57% 攻击伤害。","命中后使目标防御降低 15%，持续 4 秒。"},
-            heal={"为全体存活队友恢复相当于自身生命上限 18% 的生命。","有队友生命降至 75% 或以下时才会释放。"}
+            heal={"为全体存活队友恢复相当于自身生命上限 18% 的生命。","满能立即施放，治疗包含自身，不能复活队友。"}
         }
-        local roleOrder={["护卫"]=1,["战士"]=2,["射手"]=3,["法师"]=4,["辅助"]=5}
         local function collect()
             g.rows={}
             local count=0
@@ -3775,6 +4107,15 @@ do
             end
             for i,s in ipairs(heroes) do add(s,i,true) end
             for i,s in ipairs(soldiers) do add(s,i,false) end
+            -- 图鉴使用固定展示顺序，筛选只取子集，不改变编队顺序。
+            if not g.teamMode then
+                g.catalog={}
+                for _,tier in ipairs({"SSR","SR","R"}) do
+                    for _,row in ipairs(g.rows) do
+                        if row.s[3]==tier then g.catalog[#g.catalog+1]=row end
+                    end
+                end
+            end
             tally.Title="已获取  "..count.." / "..#g.rows
         end
         local function format(row,k)
@@ -3827,7 +4168,7 @@ do
             if not r or r~=g.current or g.teamMode or not root.Visible then return end
             if not idle.group then beginDisplay(r) end
             if idle.owner~=r then return end
-            if r.owned then
+            if r.owned or r.s[3]=="SSR" then
                 startIdle(r)
             else
                 local b=idle.bank
@@ -3838,6 +4179,7 @@ do
                 end
                 idle.portrait,idle.mount=b.portrait,b.mount
             end
+            idle.group.Scale=Vector2.new(1,1)
             stageOpacity(0)
             idle.group.Visible=true
             stage.Visible=true
@@ -3859,6 +4201,7 @@ do
         end
         local function cycle(n) return (n-1)%#g.rows+1 end
         local function paint()
+            if #g.rows==0 then return end
             local middle=round(g.offset)
             local selected=cycle(middle)
             if g.current~=g.rows[selected] then
@@ -3873,7 +4216,7 @@ do
                 local dist=math.abs(gap)
                 local r=g.rows[cycle(n)]
                 local on=n==middle
-                v.q.Visible=dist<half+.87 and i<=g.visible+2 and (not g.teamMode or (gap>=-math.floor(#g.rows/2) and gap<math.ceil(#g.rows/2)))
+                v.q.Visible=dist<half+.87 and i<=g.visible+2 and (#g.rows>g.visible or (gap>=-math.floor(#g.rows/2) and gap<math.ceil(#g.rows/2)))
                 if v.q.Visible then
                     if v.row~=r then
                         v.row=r
@@ -3885,7 +4228,7 @@ do
                         v.grade.Title=r.s[3]
                         v.grade.TitleColor=petRarities[r.s[3]] or gold
                     end
-                    v.n,v.x=n,g.width/2+(gap+(g.teamMode and #g.rows%2==0 and #g.rows<=g.visible and .5 or 0))*g.step
+                    v.n,v.x=n,g.width/2+(gap+(#g.rows%2==0 and #g.rows<=g.visible and .5 or 0))*g.step
                     v.mark.Visible=on
                     v.label.Title=r.s[1]
                     v.label.TitleColor=on and gold or (r.owned and white or ice)
@@ -3898,63 +4241,79 @@ do
         local mask=touch(page,"CloseOptions",0,0,1,1,12)
         local menu=panel(page,"Options",548,360,14)
         art(menu,"Paper","Ledger",274,180,548,360,1)
-        text(menu,"Heading","按属性排序",274,48,424,25,gold)
+        local titleFilter=text(menu,"Heading","",274,48,424,25,gold)
         local choices={}
-        local function popup(open)
+        local function popup(key)
             g.drag=nil
-            menu.Visible,mask.Visible=open,open
-            for i,v in ipairs(choices) do style(v,g.attr==i and g.mode=="stat") end
+            g.focus=key
+            menu.Visible,mask.Visible=not not key,not not key
+            if not key then return end
+            local f=filters[key]
+            titleFilter.Title="筛选"..f.name
+            for i,v in ipairs(choices) do
+                local value=f.items[i]
+                local visible=value~=nil
+                v.btn.Visible,v.skin.Visible,v.caption.Visible=visible,visible,visible
+                if visible then
+                    v.caption.Title=value
+                    local y=104+64*math.floor((i-1)/2)+(8-#f.items)*16
+                    local x=151+246*((i-1)%2)
+                    for _,o in ipairs({v.btn,v.skin,v.caption}) do pos(o,x,y) end
+                    style(v,i==f.selected)
+                end
+            end
         end
         feedback.bind(mask,function() popup(false) end)
-        local function sort(mode,attr,keep)
+        local function applyFilters(keep)
             g.dimming=false
-            g.mode,g.attr=mode,attr
-            local function score(r)
-                if mode=="rank" then return rarityPercent[r.s[3]] end
-                if mode=="role" then return roleOrder[r.s[2]] end
-                if mode=="owned" then return r.owned and 1 or 0 end
-                return r.owned and r.stats[keys[attr]] or 0
+            popup(false)
+            g.rows={}
+            for _,f in ipairs(filters) do
+                f.control.caption.Title=f.selected==1 and f.name or f.items[f.selected]
+                style(f.control,f.selected~=1)
             end
-            table.sort(g.rows,function(a,b)
-                if mode=="stat" and a.owned~=b.owned then return a.owned end
-                local x,y=score(a),score(b)
-                if x==y then return a.serial<b.serial end
-                if g.down then return x>y end
-                return x<y
-            end)
-            for k,v in pairs(buttons) do style(v,k==mode) end
-            buttons.order.skin.Icon="sandboxId://Story/Gallery/Frame.png"
-            buttons.order.caption.FontSize=29
-            buttons.stat.caption.Title=attr and labels[attr] or "属性"
-            buttons.order.caption.Title=g.down and "↓" or "↑"
             g.pick=1
-            if keep then
-                for i,r in ipairs(g.rows) do if r.key==keep then g.pick=i end end
+            for _,r in ipairs(g.catalog) do
+                local match=true
+                for _,f in ipairs(filters) do
+                    if f.selected>1 and r.s[f.field]~=f.items[f.selected] then match=false break end
+                end
+                if match then
+                    g.rows[#g.rows+1]=r
+                    if r.key==keep then g.pick=#g.rows end
+                end
             end
             g.offset=g.pick
-            popup(false)
+            prompt.Visible=#g.rows>1
+            if #g.rows==0 then
+                stopIdle()
+                g.current=nil
+                rail.Visible,panelInfo.Visible=false,false
+                empty.Visible=true
+                return
+            end
+            empty.Visible=false
+            rail.Visible,panelInfo.Visible=true,true
             paint()
         end
-        for i,str in ipairs(labels) do
-            local v=option(menu,"Attr"..i,str,151+246*((i-1)%2),104+64*math.floor((i-1)/2),216,56)
+        for i=1,8 do
+            local index=i
+            local v=option(menu,"Choice"..i,"",0,0,216,56)
             choices[i]=v
             feedback.bind(v.btn,function()
-                if menu.Visible then g.down=true sort("stat",i) end
+                local f=filters[g.focus]
+                if not menu.Visible or not f or not f.items[index] then return end
+                f.selected=index
+                applyFilters(g.current and g.current.key or g.lastHero)
             end)
         end
-        for k,v in pairs(buttons) do
-            feedback.bind(v.btn,function()
-                if not root.Visible or menu.Visible then return end
-                if k=="stat" then popup(true) return end
-                if k=="order" or g.mode==k then
-                    g.down=not g.down
-                    sort(g.mode,g.attr)
-                else
-                    g.down=k~="role"
-                    sort(k)
-                end
+        for i,f in ipairs(filters) do
+            local key=i
+            feedback.bind(f.control.btn,function()
+                if root.Visible and not g.teamMode and not menu.Visible then popup(key) end
             end)
         end
+
         local function layout(w,h)
             local tall=w/h<1.08
             local W,H=tall and 736 or 1280,tall and 1260 or 720
@@ -3966,9 +4325,10 @@ do
             place(size(page,W,H),w/2,h/2,k)
             story.placeBack(compass,back,w,h)
             pos(head,285,45)
-            pos(sorts,tall and 368 or 921,tall and 119 or 45)
+            pos(filterBar,tall and 368 or 921,tall and 119 or 45)
             local cx,cy=tall and 368 or 316,tall and 351 or 318
             place(stage,cx,cy,tall and .95 or 1)
+            pos(empty,W/2,H/2)
             pos(prompt,cx,tall and 557 or 535)
             pos(panelInfo,tall and 368 or 922,tall and 819 or 317)
             pos(menu,tall and 368 or 958,tall and 336 or 271)
@@ -3981,14 +4341,14 @@ do
             rail.Pivot=Vector2.new(0,0)
             pos(size(rail,W,156),0,g.railY)
             -- 让星盘中心落在脚下。背景保持原始比例，超宽或竖屏仅裁切远景。
-            local x,y=g.left+cx*k,g.top+(cy+(tall and 163 or 175))*k
+            local x,y=g.left+cx*k,g.top+(cy+(tall and 134 or 142))*k
             local z=math.max(x/414,(w-x)/1258,y/660,(h-y)/281)
             size(bg,math.ceil(z*1672)+2,math.ceil(z*941)+2)
             pos(bg,x+422*z,y-189.5*z)
         end
         local function inPage(p) return (p.x-g.left)/g.scale,(p.y-g.top)/g.scale end
         swipe.TouchBegin:Connect(function(_,button,p)
-            if button~=0 or not p or not root.Visible or menu.Visible then return end
+            if button~=0 or not p or not root.Visible or menu.Visible or (#g.rows<2 and not g.teamMode) then return end
             local x,y=inPage(p)
             if g.teamMode and y<g.railY-16 then return end
             g.dimming=false
@@ -4052,7 +4412,7 @@ do
             end
             if g.reveal then
                 reveal()
-            else animateIdle(dt) end
+            elseif not g.teamMode then animateIdle(dt) end
             if not g.teamMode and stage.Visible then
                 local distance=math.abs(g.offset-round(g.offset))
                 local limit=math.max(0,1-distance/.48)
@@ -4060,8 +4420,374 @@ do
                 stageOpacity(math.min(limit,(g.opacity or 0)+dt/.18))
             end
         end
+        -- 两队共用一个版本化记录。0 是空位，不允许由客户端指定账号、属性或持有权。
+        local function encodeSquads(t)
+            local fields={"v1"}
+            for _,side in ipairs({1,-1}) do
+                local s=t[side]
+                for j=1,4 do fields[#fields+1]=tostring(s[j] or 0) end
+                fields[#fields+1]=s.pet and "1" or "0"
+            end
+            return table.concat(fields,",")
+        end
+        local function decodeSquads(data)
+            if type(data)~="string" or #data>55 then return nil end
+            local it=data:gmatch("[^,]+")
+            if it()~="v1" then return nil end
+            local t={}
+            for _,side in ipairs({1,-1}) do
+                local s,seen,any={},{},false
+                for j=1,4 do
+                    local id=tonumber(it() or "")
+                    if not id or id%1~=0 or not ((id>=-16 and id<=7) or (id>=101 and id<=115)) then return nil end
+                    if id~=0 then
+                        if seen[id] then return nil end
+                        seen[id],any=true,true
+                        s[j]=id
+                    else s[j]=false end
+                end
+                local pet=it()
+                if not any or (pet~="0" and pet~="1") then return nil end
+                s.pet=pet=="1"
+                t[side]=s
+            end
+            if encodeSquads(t)==data then return t end
+        end
+        -- 测试阵容独立于正式队伍。阵位绘制和触摸命中共用屏幕坐标。
+        local function buildPractice()
+            local lab={seq=0,draft={[1]={-1,-2,-3,-4,pet=true},[-1]={1,2,5,7,pet=false}},
+                cells={},pool={},list={},byId={},offset=0}
+            story.practice=lab
+            local board=panel(hud,"Practice",1280,720,24)
+            lab.root=board
+            board.Pivot=Vector2.new(0,0)
+            board.Visible=false
+            pos(board,0,0)
+            local bg=art(board,"Arena",nil,0,0,1,1,0)
+            bg.Icon="sandboxId://Battle/Arena.png"
+            local arrow=art(board,"Compass","Worlds/CompassBack",54,46,66,66,31)
+            local back=touch(board,"Back",54,46,82,82,32)
+            local surface=touch(board,"Drag",0,0,1,1,10)
+            local center=panel(board,"Confirm",190,68,12)
+            local go=option(center,"Start","确定",95,34,190,68)
+            style(go,true)
+            go.caption.FontSize=30
+            local note=text(board,"Notice","",0,0,550,23,gold,7)
+            local labels={ [1]=text(board,"Left","我方",0,0,140,29,ColorQuad.new(133,255,234,255)),
+                [-1]=text(board,"Right","敌方",0,0,140,29,ColorQuad.new(255,174,148,255)) }
+            local function hint(s) note.Title=s end
+            local function add(id,name,rank,key,body,prop)
+                local url="sandboxId://Battle/"
+                local r={id=id,name=name,frame="sandboxId://Story/Gallery/"..(rank=="C" and "Frame" or "Tier"..rank)..".png",
+                    body=url..body.."_1.png",prop=prop and url..prop.."_1.png"}
+                r.icon=key and "sandboxId://Story/Gallery/"..key..".png" or r.body
+                lab.list[#lab.list+1],lab.byId[id]=r,r
+            end
+            for i=1,#artNames do
+                local k=artNames[i]
+                add(-i,heroes[i][1],heroes[i][3],k,"Idle/"..k,i<=3 and "Prop/"..k)
+            end
+            add(0,"派蒙","SR",nil,"Pets/PaimonIdle")
+            for i=1,7 do
+                local k="U"..i
+                add(i,soldiers[i][1],"R",k,"Troops/"..k.."Body","Troops/"..k.."Weapon")
+            end
+            for i=1,15 do add(100+i,hilichurls[100+i][1],"C",nil,"Hilichurls/M"..i) end
+            local function cell(key,side,i)
+                local q=panel(board,key,180,180,3)
+                local c={root=q,side=side,i=i,pet=i==5}
+                c.shadow=art(q,"Shadow","Footfall",90,159,139,31,1)
+                c.body=art(q,"Body",nil,90,90,180,180,2)
+                c.weapon=art(q,"Weapon",nil,90,90,180,180,3)
+                c.mark=art(q,"Focus","Worlds/Wishlight",90,149,92,92,5)
+                c.plus=text(q,"Add","＋",90,90,110,52,gold)
+                c.tag=text(q,"UnitName","",90,181,182,23,white)
+                return c
+            end
+            for _,side in ipairs({1,-1}) do
+                for i=1,5 do lab.cells[#lab.cells+1]=cell((side==1 and "Left" or "Right")..i,side,i) end
+            end
+            local ghost=cell("Held",1,1)
+            ghost.root.RenderIndex=21
+            ghost.root.Visible=false
+            local function show(c,id)
+                local r=lab.byId[id]
+                c.id=id
+                c.mark.Visible=false
+                c.plus.Visible=not r
+                c.shadow.Visible=r~=nil
+                c.weapon.Visible=r~=nil and not not r.prop
+                c.body.Icon=r and r.body or "sandboxId://Story/Gallery/Frame.png"
+                local dir=r and c.side or 1
+                local n=not r and 100 or id==0 and 153 or id>=113 and 212 or id>=101 and 192 or 180
+                size(c.body,n,n)
+                c.body.Scale=Vector2.new(dir,1)
+                if r and r.prop then c.weapon.Icon=r.prop c.weapon.Scale=c.body.Scale end
+                c.tag.Title=c.pet and (r and "派蒙 · 下阵" or "派蒙 · 上阵") or r and r.name or c.i<=2 and "前排" or "后排"
+            end
+            local function paintField()
+                for _,c in ipairs(lab.cells) do
+                    local t=lab.draft[c.side]
+                    show(c,c.pet and t.pet and 0 or t[c.i])
+                end
+            end
+            local function rail()
+                local step,k=lab.step,lab.k
+                local start=math.floor(lab.offset)
+                for j=1,math.ceil(lab.w/step)+2 do
+                    local v=lab.pool[j]
+                    if not v then
+                        local q=panel(board,"Pick"..j,132,150,5)
+                        v={root=q,base=art(q,"Frame",nil,66,62,118,118,1),
+                            face=art(q,"Face",nil,66,62,96,96,2),
+                            tag=text(q,"UnitName","",66,136,134,21,white)}
+                        lab.pool[j]=v
+                    end
+                    local index=start+j-1
+                    local r=lab.list[index]
+                    v.root.Visible=r~=nil
+                    v.row=r
+                    if r then
+                        if v.id~=r.id then
+                            v.id=r.id
+                            v.base.Icon,v.face.Icon,v.tag.Title=r.frame,r.icon,r.name
+                            local n=(r.id==0 or r.id>100) and 116 or 98
+                            size(v.face,n,n)
+                        end
+                        v.x=lab.margin+(index-.5-lab.offset)*step
+                        place(v.root,v.x,lab.railY+75*k,k)
+                    end
+                end
+                for j=math.ceil(lab.w/step)+3,#lab.pool do lab.pool[j].root.Visible=false lab.pool[j].row=nil end
+            end
+            local function cancel()
+                lab.drag=nil
+                ghost.root.Visible=false
+                for _,c in ipairs(lab.cells) do c.mark.Visible=false c.root.Alpha=1 end
+            end
+            local function layout(w,h)
+                cancel()
+                lab.w,lab.h=w,h
+                local tall=h>w
+                local k=math.min(h/720,w/(tall and 660 or 1080))
+                local z=math.min(w/1250,(h-240*k)/465)
+                lab.k,lab.z=k,z
+                size(board,w,h)
+                cover(bg,w,h,1832,859)
+                story.placeBack(arrow,back,w,h)
+                pos(size(surface,w,h),w/2,h/2)
+                lab.railY=h-158*k
+                lab.step,lab.margin=135*k,8*k
+                lab.limit=math.max(0,#lab.list-(w-2*lab.margin)/lab.step)
+                lab.offset=math.min(lab.limit,lab.offset)
+                local mid=(lab.railY+72*k)/2
+                local gap=math.min((lab.railY-85*k)*.26,z*(tall and 220 or 118))
+                for _,side in ipairs({1,-1}) do
+                    place(labels[side],w*(.5-side*.25),tall and 92*k or 45*k,k)
+                end
+                place(note,w/2,tall and 41*k or 45*k,math.min(k,w/1420))
+                lab.cx,lab.cy=w/2,mid
+                place(center,w/2,mid,math.min(w/1120,k*1.08))
+                for _,c in ipairs(lab.cells) do
+                    local dist=c.pet and .439 or c.i<=2 and .144 or .300
+                    c.x=w*(.5-c.side*dist)
+                    c.y=mid+(c.pet and 0 or c.i%2==1 and -gap or gap)-10*z
+                    place(c.root,c.x,c.y,z)
+                end
+                rail()
+            end
+            local function hit(x,y,pet)
+                local best,dist=nil,1.0
+                for _,c in ipairs(lab.cells) do
+                    if pet==nil or pet==c.pet then
+                        local d=((x-c.x)/math.max(102*lab.z,lab.w*.075))^2+((y-c.y-8*lab.z)/(116*lab.z))^2
+                        if d<dist then best,dist=c,d end
+                    end
+                end
+                return best
+            end
+            local function drop(d,c,remove)
+                local src,id=d.from,d.id
+                if remove then
+                    if src.pet then lab.draft[src.side].pet=false else lab.draft[src.side][src.i]=false end
+                elseif not c or src==c then return end
+                if not remove then
+                    local t=lab.draft[c.side]
+                    if c.pet then
+                        if src then lab.draft[src.side].pet=t.pet end
+                        t.pet=true
+                    else
+                        local old=t[c.i]
+                        if src and src.side~=c.side then
+                            for i=1,4 do
+                                if t[i]==id or (old and lab.draft[src.side][i]==old) then hint("同队不能重复上阵") return end
+                            end
+                            lab.draft[src.side][src.i]=old
+                        else
+                            for i=1,4 do if t[i]==id then t[i]=old break end end
+                        end
+                        t[c.i]=id
+                    end
+                end
+                lab.dirty=encodeSquads(lab.draft)~=lab.saved
+                hint(lab.offline and "单机试打 · 未同步" or "")
+                paintField()
+                feedback.tap((c or src).root,{x=(c or src).x,y=(c or src).y})
+            end
+            surface.TouchBegin:Connect(function(_,button,p)
+                if button~=0 or not p or not board.Visible or lab.pending then return end
+                cancel()
+                local d={x=p.x,y=p.y,start=lab.offset}
+                if p.y>=lab.railY then
+                    for _,v in ipairs(lab.pool) do
+                        if v.row and math.abs(p.x-v.x)<=lab.step/2 then d.id=v.id break end
+                    end
+                else
+                    d.from=hit(p.x,p.y)
+                    if not d.from or (not d.from.id and not d.from.pet) then return end
+                    d.id=d.from.id
+                end
+                lab.drag=d
+            end)
+            local function move(_,button,p)
+                local d=lab.drag
+                if not d or button~=0 or not p then return end
+                if d.from and d.from.pet and d.id==nil then return end
+                local dx,dy=p.x-d.x,p.y-d.y
+                if not d.action then
+                    if math.max(math.abs(dx),math.abs(dy))<math.max(5,10*lab.k) then return end
+                    d.action=(d.from or (d.id and (p.y<lab.railY or -dy>math.abs(dx)*.46))) and "drag" or "scroll"
+                    if d.action=="drag" then
+                        if d.from then d.from.root.Alpha=.35 end
+                        show(ghost,d.id)
+                        ghost.root.Visible=true
+                        ghost.tag.Visible,ghost.shadow.Visible=false,false
+                    end
+                end
+                if d.action=="scroll" then
+                    lab.offset=math.max(0,math.min(lab.limit,d.start-dx/lab.step))
+                    rail()
+                    return
+                end
+                place(ghost.root,p.x,p.y-20*lab.k,lab.z*1.12)
+                d.target=hit(p.x,p.y,d.id==0)
+                for _,c in ipairs(lab.cells) do c.mark.Visible=c==d.target end
+            end
+            surface.TouchMove:Connect(move)
+            surface.TouchEnd:Connect(function(node,button,p)
+                local d=lab.drag
+                if not d or button~=0 then return end
+                move(node,button,p)
+                cancel()
+                -- 双方的宠物位可独立点按，拖动仍按原来的换位规则处理。
+                if p and not d.action and d.from and d.from.pet and hit(p.x,p.y)==d.from then
+                    if d.id==0 then drop(d,nil,true) else drop({id=0},d.from,false) end
+                    return
+                end
+                if not p or d.action~="drag" then return end
+                drop(d,d.target,d.from and p.y>=lab.railY and p.y<=lab.h)
+            end)
+            local function close()
+                cancel()
+                board.Visible=false
+                coast.Visible=true
+            end
+            feedback.bind(back,function()
+                if lab.pending then lab.pending.play=false end
+                close()
+                entry.Visible,profile.Visible=true,true
+                story.reflow()
+            end,arrow)
+            function lab.battle()
+                if not board.Visible or lab.pending or loading or active or story.saved then return end
+                local copy=decodeSquads(encodeSquads(lab.draft))
+                if not copy then hint("双方各需至少一名角色") return end
+                local pets={}
+                for _,side in ipairs({1,-1}) do
+                    if copy[side].pet then pets[side]=guild.members.pet end
+                end
+                combat.practice={units=copy,pets=pets}
+                close()
+                equip()
+                requestLoad(false)
+            end
+            local function response(id,state,data)
+                local q=lab.pending
+                if not q or id~=q.id then return end
+                lab.pending=nil
+                go.caption.Title="确定"
+                print("[Practice] "..q.action.." "..tostring(state))
+                if q.action=="save" and state=="saved" and q.data==data then
+                    lab.saved,lab.dirty,lab.loaded=data,false,true
+                    hint("")
+                    if q.play and board.Visible then lab.battle() end
+                elseif q.action=="read" and state=="loaded" and decodeSquads(data) then
+                    lab.draft,lab.saved,lab.dirty,lab.loaded=decodeSquads(data),data,false,true
+                    hint("")
+                    paintField()
+                elseif q.action=="read" and state=="empty" then
+                    lab.loaded,lab.dirty=true,true
+                    hint("")
+                    paintField()
+                elseif state=="offline" and q.action=="read" then
+                    lab.loaded,lab.offline=false,true
+                    hint("单机试打 · 未同步")
+                    paintField()
+                else
+                    hint(q.action=="read" and "读取失败，点确定重试" or "保存失败，点确定重试")
+                    if q.action=="read" then lab.loaded=false end
+                end
+            end
+            function lab.request(action,play)
+                if lab.pending then return end
+                lab.seq=lab.seq+1
+                local q={id=lab.seq,action=action,play=play,age=0,data=action=="save" and encodeSquads(lab.draft) or ""}
+                lab.pending=q
+                hint(action=="read" and "正在读取云端阵容…" or "正在保存双方阵容…")
+                go.caption.Title="同步中"
+                local ok=pcall(function()
+                    local event=game:GetService("MainStorage"):FindFirstChild("CoastPracticeV1")
+                    if not event then error("no server") end
+                    if event~=lab.event then
+                        event.OnClientNotify:Connect(response)
+                        lab.event=event
+                    end
+                    event:FireServer(q.id,action,q.data)
+                end)
+                if not ok then response(q.id,"offline") end
+            end
+            function lab.update(dt)
+                if board.Visible then
+                    local w,h=dimensions()
+                    if lab.w~=w or lab.h~=h then layout(w,h) end
+                end
+                local q=lab.pending
+                if not q then return end
+                q.age=q.age+dt
+                if q.age>=12 then response(q.id,"timeout") end
+            end
+            feedback.bind(go.btn,function()
+                if not board.Visible or lab.pending or lab.drag then return end
+                if not lab.loaded and not lab.offline then lab.request("read") return end
+                if not decodeSquads(encodeSquads(lab.draft)) then hint("双方各需至少一名角色") return end
+                if not lab.offline and lab.dirty then lab.request("save",true) else lab.battle() end
+            end)
+            function story.openPractice()
+                if loading or active or combat.practice or story.saved or board.Visible or not entry.Visible or deck.boot then return end
+                entry.Visible,profile.Visible,coast.Visible=false,false,false
+                story.reflow()
+                board.Visible=true
+                layout(dimensions())
+                paintField()
+                if lab.pending then lab.pending.play=false return end
+                lab.loaded,lab.offline=false,false
+                lab.request("read")
+            end
+        end
+        buildPractice()
         local function openPage(teamMode)
             if deck.boot or not profile.Visible or not entry.Visible or root.Visible then return end
+            popup(false)
             g.teamMode=teamMode
             g.current=nil
             g.reveal=nil
@@ -4076,10 +4802,50 @@ do
                 paint()
             else
                 layout(dimensions())
-                sort(g.mode,g.attr,g.lastHero)
+                for _,f in ipairs(filters) do f.selected=1 end
+                applyFilters(g.lastHero)
                 reveal()
             end
         end
+        -- 持有权限由服务器据连接身份决定。启动时请求，远端节点尚未同步时稍后再试。
+        do
+            local channel,wait,confirmed=nil,0,false
+            local function receive(id,state,grant)
+                if confirmed or id~=0 or state~="roster" or type(grant)~="boolean" then return end
+                confirmed=true
+                if not grant then return end
+                for _,key in ipairs(artNames) do guild.members.owned[key]=true end
+                for i=1,#soldiers do guild.members.owned["U"..i]=true end
+                print("[Roster] full "..(#heroes+#soldiers))
+                if not root.Visible then return end
+                local keep=g.current and g.current.key or g.lastHero
+                g.drag,g.current=nil,nil
+                collect()
+                if g.teamMode then
+                    story.team.prepare()
+                    layout(dimensions())
+                    paint()
+                else
+                    applyFilters(keep)
+                end
+            end
+            function story.syncRoster(dt)
+                if confirmed then return end
+                wait=wait-dt
+                if wait>0 then return end
+                wait=channel and 6 or 1
+                pcall(function()
+                    local event=game:GetService("MainStorage"):FindFirstChild("CoastPracticeV1")
+                    if not event then return end
+                    if event~=channel then
+                        event.OnClientNotify:Connect(receive)
+                        channel=event
+                    end
+                    event:FireServer(0,"roster")
+                end)
+            end
+        end
+
         feedback.bind(enter,function() openPage(false) end)
         -- 队伍页与图鉴共用成员信息和可滑动头像栏。出战名单使用明确编号，false 表示空位。
         do
@@ -4246,7 +5012,8 @@ do
                 team.pet,team.target=false,false
                 button.Visible=false
                 board.Visible,actions.Visible=on,on
-                stage.Visible,sorts.Visible=not on,not on
+                stage.Visible,filterBar.Visible=not on,not on
+                rail.Visible,panelInfo.Visible,prompt.Visible,empty.Visible=true,true,true,false
                 heading.Title=on and "我的队伍" or "角色图鉴"
                 petInfo.Visible=false
                 prompt.Title="左右滑动切换角色"
@@ -4474,7 +5241,7 @@ do
     end
 end
 feedback.bind(child(entry,"Show"),function() requestLoad(true) end)
-feedback.bind(child(entry,"Fight"),function() requestLoad(false) end)
+feedback.bind(child(entry,"Fight"),function() story.openPractice() end)
 feedback.bind(child(result,"Retry"),function()
     if result.Visible and not story.receipt then requestLoad(false) end
 end)
@@ -4486,6 +5253,8 @@ feedback.bind(speed,function()
 end)
 game:GetService("RunService").RenderStepped:Connect(function(dt)
     feedback.update(dt)
+    story.syncRoster(dt)
+    story.practice.update(dt)
     if story.deck.boot then story.bootStep(dt) return end
     story.syncBack()
     if story.gallery.root.Visible then story.gallery.update(dt) return end
@@ -4503,10 +5272,10 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
     remainder=remainder+delta
     while active do
         if combat.queue then
-            local slice=math.min(.8-combat.elapsed,remainder)
+            local slice=math.min(combat.castDuration-combat.elapsed,remainder)
             combat.elapsed=combat.elapsed+slice
             remainder=math.max(0,remainder-slice)
-            if combat.elapsed<.8-1e-8 then
+            if combat.elapsed<combat.castDuration-1e-8 then
                 combat.showFrame()
                 return
             end
@@ -4527,4 +5296,4 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
     end
     renderCombat()
 end)
-print("[Battle] ready map-v35")
+print("[Battle] ready stone-v42")
