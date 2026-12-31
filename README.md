@@ -1,8 +1,10 @@
-# 迷你原 · expressions-v43 同引擎复刻交付
+# 迷你原 · support-v50 同引擎复刻交付
 
 **接手任务**　请将目标平台已有工程更新到本次提交。目标使用相同引擎，编辑器不同。先备份并检查本地改动，保留平台自己的项目 ID、资源映射、账户、存档、服务端校验和已有适配。按本页还原到新目录，再将客户端、服务端、节点与资源配套合并。用目标工具自己的导入和运行接口，无需安装 MiniWorld Studio 或接入原机 MCP。完成后实际运行，按第 5 节逐项报告实测结果、未验证项与差异。
 
-仓库名沿用 Coast2D-skip-v24。交付标记为 expressions-v43，脚本启动标记仍为 `stone-v42`，最后一次更新只涉及大招头像。相对 [map-v35](https://github.com/ymcloud/Coast2D-skip-v24/commit/918b8951e1eca45a5c962b6726d385e9144b6246) 的导入树新增 372 项、替换 35 项、删除 0 项。以 [05_Changes.tsv](05_Changes.tsv) 中的逻辑路径和新哈希为准。若目标来自其他版本，使用 [完整索引](01_FILES.tsv) 全量比较。按同一 URI 覆盖旧帧并刷新缓存，不要把角色或动作重复注册。只清理可以确认由旧版生成且已无引用的内容。
+仓库名沿用 Coast2D-skip-v24。确认启动日志出现 `[Battle] ready support-v50`。本次以 [expressions-v43](https://github.com/ymcloud/Coast2D-skip-v24/commit/997c59d6db4e785342051859631e85ea0cb42ccf) 为基线。[05_Changes.tsv](05_Changes.tsv) 列出导入树新增的 66 张 PNG 和更新的客户端 CoastUI.lua，无删除项。服务端与静态节点未改动。若目标已适配 v43，优先合并 Battle.lua 中的差异、打包客户端并添加资源映射。若版本不明，按 [完整索引](01_FILES.tsv) 全量比对。保留目标平台自有修改，只清理确认无引用的旧版生成物。
+
+**这次要做的事**　直接修改正在维护的目标工程并运行验收。先核对现有实现与基线，按第 3 节完成战斗演出、近战、状态提示与宠物开场。沿用现有页面和操作路径。不要新增演示页面，也不要把离线测试工具部署到游戏。
 
 ## 1　获取与还原
 
@@ -12,25 +14,25 @@
 git clone --depth 1 --branch main https://github.com/ymcloud/Coast2D-skip-v24.git
 cd Coast2D-skip-v24
 python 02_restore.py verify
-python 02_restore.py export ../Import-v43
+python 02_restore.py export ../Import-v50
 ~~~
 
-使用 Python 3.9+。verify 校验 4,353 个文件的长度和 SHA-256，export 还原 4,156 个引擎文件。输出目录必须为新路径。只做导入时到这里即可。若需改源码或做回归，另用 Node.js 24 执行下列流程，依赖已附带，无需安装。
+使用 Python 3.9+。verify 校验 4,419 个文件的长度和 SHA-256，export 还原 4,222 个引擎文件。输出目录必须为新路径。只做导入时到这里即可。若需改源码或做回归，另用 Node.js 24 执行下列流程，依赖已附带，无需安装。
 
 ~~~sh
-python 02_restore.py build ../Work-v43
-python 02_restore.py test ../Work-v43
-python 02_restore.py test-all ../Work-v43
+python 02_restore.py build ../Work-v50
+python 02_restore.py test ../Work-v50
+python 02_restore.py test-all ../Work-v50
 ~~~
 
-build 会恢复模板和源码，执行构建并逐文件比对 Work-v43/Coast2D/Import。test 是一级回归，test-all 覆盖四档。修改前先完成基线对比。后续在 Work-v43/Coast2D 中用 `node build.cjs` 生成，用 `node mcp/simulate.mjs 149 1 1234` 测试。节点结构有变时将旧 Import 移到工作副本外再重建。离线报告预期 projectMatch=false、exportMatch=true。
+build 会恢复模板和源码，执行构建并逐文件比对 Work-v50/Coast2D/Import。test 是一级回归，test-all 覆盖四档。修改前先完成基线对比。后续在 Work-v50/Coast2D 中用 `node build.cjs` 生成，用 `node mcp/simulate.mjs 149 1 1234` 测试。节点结构有变时将旧 Import 移到工作副本外再重建。离线报告预期 projectMatch=false、exportMatch=true。
 
 ## 2　两个运行入口与文件映射
 
 | 文件 | 对接方式 |
 |---|---|
 | [01_FILES.tsv](01_FILES.tsv) | 无终端时按 UTF-8 TSV 读取，兼容 BOM。选 restore_as 以 Import/ 开头的记录，剥去这个前缀，把 file 指定的字节写入对应相对路径。校验大小和哈希，拒绝绝对路径、上跳与重名 |
-| [03_Assets.tsv](03_Assets.tsv) | 3,267 张 PNG、77 个 OGG。保留透明通道、大小写和帧序号。若平台分配新 ID，以资源 URI 为键映射，动态拼接完路径后再解析 |
+| [03_Assets.tsv](03_Assets.tsv) | 3,333 张 PNG、77 个 OGG。保留透明通道、大小写和帧序号。若平台分配新 ID，以资源 URI 为键映射，动态拼接完路径后再解析 |
 | [04_Nodes.tsv](04_Nodes.tsv) | 725 个静态节点。按路径、名称、ClassType、reflex 与 childrenIndex 恢复。目标编辑器可重排节点号 |
 | [Runtime.lua](Runtime.lua) | 客户端 LocalScript，挂在 StartPlayer/StarterPlayerScripts/CoastUI。源码按 [CoastUI.lua](CoastUI.lua)、[UIAssets.lua](UIAssets.lua)、[Battle.lua](Battle.lua) 顺序合并，仅运行一次 |
 | [Server.lua](Server.lua) | 服务端 Script，挂在 ServerScriptService/CoastPractice。对应源码 [CoastPractice.lua](CoastPractice.lua)，两份内容相同，只运行一次。禁止打进客户端 |
@@ -45,10 +47,19 @@ build 会恢复模板和源码，执行构建并逐文件比对 Work-v43/Coast2D
 
 故事进度在这份源工程中使用 CoreUI 的 GetGameData / SetGameData，键为 `coast26_<uid>_<saveId>`。这里的云服脚本只管测试阵容与授权查询。接手时须保留目标平台已有的权威结算，服务端校验身份、关卡开放、阵容、战果与最高档位，幂等发放奖励差额，客户端只展示返回值。不要用客户端传入的星数直接发奖。
 
-## 3　角色与演出
+## 3　战斗更新与角色演出
+
+### support-v50 增量
+
+- 战斗预载完成后，先检查两侧实际出场的宠物。双方都有宠物时同步播放，只有一侧时单独播放，均未上阵则立即开战。开场使用独立时钟，常速 2 秒，双倍速 1 秒。星光落向本方成员，演出时间第 0.95 秒一次性应用派蒙「最佳伙伴」，一级充能效率增加 5 个百分点，按等级成长，最高充能倍率 2.5。支援期间冻结战斗倒计时、行动条、能量、攻击和冷却。等双方归位后再开战。提前跳过必须补足未生效的支援，已经生效的不能叠加。
+- 双向派蒙复用相同的 48 张待机和 24 张特效帧。左右绘制节点各自就绪后再换帧，预载去重，防止左向闪烁。开场复用已有的横幅和星光资源。
+- 近战普攻先快速接近，再挥击。到位前保持待机姿态，保留原命中、回能和行动节奏。双方对冲要在中间交锋。增益、减益、治疗与异常飘字跟随实际受影响的角色并淡出。
+- 八位 SSR 的大招主特效按技能事件和目标位置播放。按 Battle/Radiance 中的八组各 8 帧及共用 Star、Ray 两张图映射。保持镜头和命中节奏一致。原版复用当前技能帧并在支持时开启 UIImage.BlurFilter，BlurSigma 为 4，结合着色和阴影位移。没有逐角色预烘焙受光贴图。目标端不支持模糊时保留清晰的主特效，说明降级差异。该模糊效果不等同于 HDR Bloom。
+
+### 保留原有玩法
 
 - 共 23 名可编队角色。7 名 R、8 名 SR、8 名 SSR，另有 15 种只有生命条和普攻的 C 级怪物。图鉴按稀有度、职业、元素筛选，展示一级属性和待机动画。保留持有权限限制，无获取状态筛选、动作选择条或试用战。
-- 相对旧版增加蒙德 SSR 迪卢克、琴、温迪、可莉，璃月 SR 行秋、香菱、凝光、瑶瑶，璃月 SSR 钟离、胡桃、魈、刻晴。角色映射按 Battle.lua 中的 heroes、soldiers、artNames 与技能分支还原。职业基准叠加专精，生命、攻击、防御还应用 C/R/SR/SSR 的 80/100/106/112% 稀有度倍率和等级成长。
+- 其中包括蒙德 SSR 迪卢克、琴、温迪、可莉，璃月 SR 行秋、香菱、凝光、瑶瑶，璃月 SSR 钟离、胡桃、魈、刻晴。角色映射按 Battle.lua 中的 heroes、soldiers、artNames 与技能分支还原。职业基准叠加专精，生命、攻击、防御还应用 C/R/SR/SSR 的 80/100/106/112% 稀有度倍率和等级成长。
 - 每 0.05 秒一步，双方按攻速独立积累，满能量即放大招，同时就绪随机排队。演出冻结逻辑计时和其他行动，常速 1.1 秒，横幅再延续 0.30 秒，新横幅直接替换。琴满能量即可治疗，温迪同时作用于全体敌人，钟离石化期间目标灰度显示，解除后恢复。
 - 复制 Battle/CutIn 下 69 张 320×272 透明头像和 7 张元素底图。角色键或 U1 至 U7 后接 _1、_2、_3。按 combat.bindCut 和 combat.drawCut 预载并播放，演出帧 1–5、6–18、19 以后依次显示三种表情。左右侧镜像图层，文字保持正向。保留胡桃、温迪眨眼，可莉闭眼笑等差异。角色图鉴头像使用 Story/Gallery。
 - 双方上阵角色按需预载动作、特效、投射物和音频。缓存命中跳过。16 名 SR/SSR 各附 Voice 和 VoiceFast，R 不配台词。大招音效和语音分轨，允许台词延续到演出结束后，切换时压低上一条。倍速使用对应快版。
@@ -64,6 +75,8 @@ build 会恢复模板和源码，执行构建并逐文件比对 Work-v43/Coast2D
 
 ## 5　目标端验收
 
+重点实测双宠、单宠、无宠三种开场。双宠日志应先有 `[PetSupport] begin 2`，两侧归位后才有 `[Battle] start 4v4 Lv.1`（以一级为例）。分别在支援命中前后跳过，对比同阵容、同随机种子的正常战斗。检查开场倒计时不动、仅己方获得一次增益、对向派蒙无闪帧、近战到位再挥击、状态飘字落点和八位 SSR 特效与目标同步。记录代码版本、目标端日志和实机截图或录像。离线模拟无法确认目标设备上的渲染和声音。
+
 1. 检查客户端和服务端各启动一次。验证宽屏、窄屏、运行中改变分辨率、主页加载及默认 UI 屏蔽。
 2. 分普通账号、授权账号试图鉴、正式队伍与拖放布阵。保存双边宠物后重登，测试非法编号、重复角色和跨账号隔离。
 3. 用左右相同角色验证无串帧、头像表情正确、特效层级和石化恢复。核对双倍速语音、时停、连续横幅替换、跳过与正常结算的一致性。
@@ -75,13 +88,13 @@ build 会恢复模板和源码，执行构建并逐文件比对 Work-v43/Coast2D
 
 | 等级 | 逻辑秒 | 大招次数 | 离线检查项 |
 |---:|---:|---:|---:|
-| [1](Check_1.json) | 33.25 | 19 | 212 |
-| [100](Check_100.json) | 33.15 | 19 | 200 |
-| [10000](Check_10000.json) | 33.25 | 19 | 200 |
-| [100000](Check_100000.json) | 33.25 | 19 | 200 |
+| [1](Check_1.json) | 33.25 | 19 | 227 |
+| [100](Check_100.json) | 33.15 | 19 | 211 |
+| [10000](Check_10000.json) | 33.25 | 19 | 211 |
+| [100000](Check_100000.json) | 33.25 | 19 | 211 |
 
 固定采样步 149，随机种子 1234。1 级包含额外的首次加载失败重试和演出时序检查。
 
-- [Runtime.lua](Runtime.lua) SHA-256 `713cb722aba8fc9f0591fb5813ba5275d5c9bd75c734529e967adc27192597a5`
-- [01_FILES.tsv](01_FILES.tsv) SHA-256 `dce2b6913c3377d267e986009c42012faca7f10294e9451c53c3531962627dfa`
-- [05_Changes.tsv](05_Changes.tsv) SHA-256 `9f71582f0dca56fb4b5e3626e12b344668e005a533cfe33bd36e68d0599f61b8`
+- [Runtime.lua](Runtime.lua) SHA-256 `058a870aa68f027abe5b353235fa582f1b933e710d983d1f25e48c01e8688288`
+- [01_FILES.tsv](01_FILES.tsv) SHA-256 `a407af99253ba02b810760f08818f39912035d25e8413410d59fd412e5be6e87`
+- [05_Changes.tsv](05_Changes.tsv) SHA-256 `9ef8e8d50afdb30b4187cf60bca600768eb87c7e143d8e55d1e0e2182f6ec089`

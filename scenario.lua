@@ -450,9 +450,15 @@ for side,pet in pairs({[1]=field.PetLeft,[-1]=field.PetRight}) do
     end
 end
 defaultEnemies=enemyLineup
-local function finishLoading()
+local function finishLoading(keepOpening)
   for i=1,240 do
-    if not loading then return end
+    if not loading then
+        if not keepOpening then
+            for j=1,8 do if combat.opening then run.RenderStepped.frame(.25) end end
+            assert(not combat.opening)
+        end
+        return
+    end
     assert(not active and loadUI.root.Visible and not loading.failed)
     assert(#loading.pending<=16)
     if loading.frame then
@@ -1139,11 +1145,11 @@ actors.testAudio=function()
     assert(slash.SoundPath=="sandboxId://Battle/Audio/Kaeya_Attack.ogg" and not slash.on)
     for _,v in ipairs(party) do v.progress=-1000000 v.energy=0 v.dodge=0 end
     first.progress=2000
-    for j=1,3 do step() end
+    for j=1,5 do step() end
     assert(not slash.on)
     step()
     assert(slash.on and not first.sounds.Hit.node.on)
-    for j=1,4 do step() end
+    for j=1,2 do step() end
     assert(first.sounds.Hit.node.on and #snd.playing==2)
     local victim=party[5]
     victim.dodge=1
@@ -1579,6 +1585,72 @@ end
  testLineup=function(ids) lineup=ids enemyLineup=defaultEnemies equip() end
 testPets=function()
     local initial=petLineup
+    -- 双侧对称，tick 0 时发出支援并且恰好结算一次。结束前不得积累攻速、能量和 CD。
+    if sampleLevel==1 then
+        local function open()
+            requestLoad(false)
+            finishLoading(true)
+            assert(active and tick==0 and combat.opening and not clock.Visible and not clockPlate.Visible)
+            assert(combat.skip.Visible and not combat.queue)
+        end
+        local function frozen()
+            assert(tick==0 and clock.Title=="01:00" and not clock.Visible)
+            for _,a in ipairs(party) do assert(not a.motion and a.energy==0 and a.progress==0) end
+        end
+        local pet=initial[1]
+        petLineup={[1]=pet,[-1]=pet}
+        randomState=sampleSeed
+        open()
+        assert(#combat.opening==2)
+        local base1,base2=party[1].charge,party[5].charge
+        for j=1,18 do run.RenderStepped.frame(.05) frozen() end
+        assert(field.SupportLeftTitle.Visible and field.SupportRightTitle.Visible)
+        assert(field.SupportLeftTitle.Title=="派蒙 · 最佳伙伴" and field.SupportRightTitle.Title=="派蒙 · 最佳伙伴")
+        assert(field.PetLeft.Scale.x>1 and field.PetRight.Scale.x< -1)
+        assert(field.SupportLeftSpark1_1.Visible and field.SupportRightSpark5_1.Visible)
+        assert(party[1].charge==base1 and party[5].charge==base2)
+        run.RenderStepped.frame(.05) frozen()
+        assert(combat.opening.applied)
+        assert(math.abs(party[1].charge-base1-.05)<.00001 and math.abs(party[5].charge-base2-.05)<.00001)
+        for j=20,39 do run.RenderStepped.frame(.05) frozen() end
+        run.RenderStepped.frame(.05)
+        assert(not combat.opening and tick==0 and clock.Visible and clockPlate.Visible)
+        assert(field.PetLeft.Scale.x==1 and field.PetRight.Scale.x==-1)
+        assert(field.PetLeft.Position.x+field.PetRight.Position.x==1280)
+        for key,q in pairs(field) do if key:match("^Support") then assert(not q.Visible,key) end end
+        run.RenderStepped.frame(.05)
+        assert(tick==1 and party[1].progress==party[1].tempo)
+        combat.skipToEnd()
+        local normal=testControls.finalState()
+        for _,n in ipairs({1,24}) do
+            randomState=sampleSeed
+            open()
+            for j=1,n do run.RenderStepped.frame(.05) end
+            combat.skipToEnd()
+            assert(not combat.opening and testControls.finalState()==normal,"support skipped incorrectly")
+        end
+        petLineup={[-1]=pet}
+        open()
+        speed.Click.fire()
+        for j=1,19 do run.RenderStepped.frame(.05) frozen() end
+        assert(#combat.opening==1 and combat.opening[1].side==-1 and not field.PetLeft.Visible)
+        run.RenderStepped.frame(.05)
+        assert(tick==0 and not combat.opening and clock.Visible)
+        assert(party[1].charge==base1 and math.abs(party[5].charge-base2-.05)<.00001)
+        home()
+        petLineup={}
+        requestLoad(false) finishLoading(true)
+        assert(not combat.opening and tick==0 and clock.Visible)
+        home()
+        petLineup={[1]={name="样例",rarity="R",level=1,skill="spring"},[-1]=pet}
+        open()
+        party[1].hp=math.floor(party[1].max*.5)
+        local hp=party[1].hp
+        for j=1,20 do run.RenderStepped.frame(.05) frozen() end
+        assert(party[1].hp==hp+round(party[1].max*.08) and activePets[1].due==160)
+        home()
+        assert(not combat.opening and not field.SupportLeftTitle.Visible and not field.SupportRightTitle.Visible)
+    end
     petLineup={[1]={name="样例",rarity="R",level=1,skill="spring"},[-1]={name="派蒙",rarity="SR",level=51,skill="resonance"}}
     enterTest()
     local left,right=party[1],party[5]
@@ -1620,6 +1692,27 @@ testPets=function()
     enterTest()
     assert(field.PetLeft.Visible and field.PetRight.Visible and field.PetRight.Scale.x==-1)
     assert(field.PetLeft.Idle1.Icon==field.PetRight.Idle1.Icon and #buildPlan(false)==2000)
+    for j=1,48 do
+        for _,prefix in ipairs({"Idle","Stars"}) do
+            local key=prefix..(prefix=="Idle" and j or math.ceil(j/2))
+            local l,r=field.PetLeft[key],field.PetRight[key]
+            assert(l~=r and l.Icon==r.Icon and loadUI.castSeen[l].pet and loadUI.castSeen[r].pet)
+        end
+    end
+    renderPets(0)
+    local right=field.PetRight
+    local seen=loadUI.castSeen[right.Idle3]
+    local sizedBefore=seen.sized
+    seen.sized=true
+    right.Idle3.ResourceSize=Vector2.new(0,0)
+    renderPets(2/24)
+    assert(right.Idle1.Visible and right.Stars1.Visible and not right.Idle3.Visible and field.PetLeft.Idle3.Visible)
+    right.Idle3.ResourceSize=Vector2.new(256,256)
+    renderPets(2/24)
+    assert(right.Idle3.Visible and right.Stars2.Visible and not right.Idle1.Visible)
+    seen.sized=sizedBefore
+    right.Idle3.ResourceSize=nil
+    renderPets(0)
     petLineup=initial
     enterTest()
     assert(initial[1].rarity=="SR" and field.PetLeft.Visible and not field.PetRight.Visible)
@@ -1663,6 +1756,14 @@ testMirrors=function()
             end
             launch(l) launch(r)
         end
+        tick=2
+        for _,a in ipairs(party) do
+            animate(a) layers(a,a.drawX,a.drawY)
+            if a.melee then
+                assert(a.motion.dash==3 and a.pose.shown and not a.basic.body.shown)
+                assert((a.drawX-a.x)*a.side>0)
+            end
+        end
         tick=3
         for _,a in ipairs(party) do animate(a) layers(a,a.drawX,a.drawY) end
         renderCombat()
@@ -1670,8 +1771,13 @@ testMirrors=function()
         for i=1,4 do
             local l,r=party[i],party[i+4]
             if l.basic then
-                assert(l.basic.body[7].Visible and r.basic.body[7].Visible)
-                if r.basic.weapon then assert(r.basic.weapon[7].Visible) end
+                local frame=l.melee and 1 or 7
+                assert(l.basic.body[frame].Visible and r.basic.body[frame].Visible)
+                if r.basic.weapon then assert(r.basic.weapon[frame].Visible) end
+                if l.melee then
+                    assert(l.drawX==576 and r.drawX==704,"meet before swing")
+                    assert(l.drawY==r.drawY)
+                end
             end
             if not l.melee then
                 local key=element(l,"basic")
@@ -1875,6 +1981,9 @@ end
             for _,a in ipairs(party) do a.crit,a.dodge=0,0 end
             local attacker,idle,z=party[1],party[3],party[5]
             launch(attacker)
+            tick=tick+4
+            animate(attacker)
+            layers(attacker,attacker.drawX,attacker.drawY)
             impact(z,{victim=attacker,kind="meteor"})
             combat.resolve()
             run.RenderStepped.frame(.05)
@@ -1901,6 +2010,74 @@ end
         assert(played==liyue(true),"Liyue skip diverged")
         local normal=runSSR(false)
         assert(normal==runSSR(true),"SSR skip diverged")
+        if sampleLevel==1 then
+            local originalSize=hud.Viewport.Size
+            for pass=1,2 do
+                local m,l={-5,-6,-7,-8},{-13,-14,-15,-16}
+                lineup,enemyLineup=pass==1 and m or l,pass==1 and l or m
+                equip() enterTest()
+                speed.Click.fire()
+                for _,v in ipairs(party) do
+                    v.energy,v.progress=v.cost,0
+                    for f=1,8 do
+                        assert(cache["sandboxId://Battle/Radiance/"..v.kind.."_"..f..".png"]==1)
+                        assert(not cache["sandboxId://Battle/Radiance/Bloom"..v.kind.."_"..f..".png"])
+                    end
+                end
+                run.RenderStepped.frame(.025)
+                local seen,softened,shaded={},{},{}
+                for path in pairs(cache) do
+                    assert(not path:match("Radiance/East") and not path:match("Radiance/West") and not path:match("Radiance/Halo"))
+                end
+                -- 2x 下每 25ms 推进 50ms，八次 1.1 秒时停共 176 次回调。
+                for j=1,176 do
+                    if j==5 then hud.Viewport.Size=Vector2.new(912,528) end
+                    if j==16 then hud.Viewport.Size=Vector2.new(1540,510) end
+                    assert(tick==1 and combat.queue and combat.castRate==2)
+                    local key=combat.queue[1].kind
+                    local filters=0
+                    if duel.Sea.FillColor[1]<255 then shaded[key]=true end
+                    for _,pic in ipairs(combat.lights) do
+                        if pic.BlurFilter then
+                            filters=filters+1
+                            assert(filters==1 and pic.BlurSigma==4 and cache[pic.Icon]==1)
+                            softened[key]=true
+                        end
+                        assert(pic.Visible and pic.Alpha>0 and pic.Alpha<=1 and pic.RenderIndex<90)
+                        local fx=pic.Icon:match("Radiance/(%w+)_%d+")
+                        if fx==key then seen[key]=true
+                        elseif pic.Icon:match("/Ultimate/") then assert(cache[pic.Icon]==1)
+                        else assert(fx=="Ray" or fx=="Star","stale show asset "..pic.Name) end
+                    end
+                    if pass==2 and j==42 then
+                        assert(combat.lens.active and #combat.lights>0)
+                        combat.skip.Click.fire()
+                        assert(result.Visible)
+                        break
+                    end
+                    run.RenderStepped.frame(.025)
+                end
+                if pass==1 then
+                    for _,a in ipairs(party) do
+                        local k=a.kind
+                        assert(seen[k] and softened[k] and shaded[k],a.name)
+                    end
+                end
+                assert(not combat.queue)
+                if pass==1 then
+                    for _,v in ipairs(party) do v.progress,v.charge=-50000,0 end
+                    for i=1,280 do run.RenderStepped.frame(.025) end
+                end
+                assert(not combat.lens.active and combat.lens.zoom==1 and #combat.lights==0,pass.." "..tick.." "..#combat.lights)
+                assert(duel.Sea.Scale.x==1 and duel.Sea.FillColor[1]==255)
+                assert(field.Position.x==770 and field.Position.y==255 and math.abs(field.Scale.x-510/720)<.0001)
+                for k,pic in pairs(field) do
+                    if k:match("^Light_") then assert(not pic.Visible,k) end
+                end
+                home()
+            end
+            hud.Viewport.Size=originalSize
+        end
         level=prev
         testLineup({0,0,0,0})
     end
@@ -1922,6 +2099,9 @@ end
       remainder=(time-tick)/20
       for i,id in ipairs(ids) do
         local a=party[i]
+        local elapsed=a.melee and n<10 and (3+n*.4) or time
+        tick=math.floor(elapsed)
+        remainder=(elapsed-tick)/20
         layers(a,a.x,a.y)
         check(a.pose,0) check(a.prop,0)
         check(a.basic.body,n+1) check(a.basic.weapon,n+1) check(a.basic.fx,n+1)
@@ -2262,6 +2442,45 @@ local function testSkillRules()
     reset({0,0,0,0})
     local k,a,l,h,x,y,z,w=table.unpack(party)
     do
+        combat.clearNotices()
+        local function find(title)
+            local q
+            for key,v in pairs(field) do
+                if key:match("^StatusFloat") and v.Visible and v.Title==title then
+                    assert(not q,"duplicate notice")
+                    q=v
+                end
+            end
+            return q
+        end
+        x.dodge=1
+        hit(k,x,.1,"meteor") combat.resolve() renderCombat()
+        assert(not find("石化"))
+        x.dodge=0
+        hit(k,x,.1,"meteor") hit(l,x,.1,"rose")
+        combat.resolve() renderCombat()
+        local frozen,broken=find("石化"),find("防御降低")
+        assert(frozen and broken and frozen.Position.x==x.barX and frozen.Alpha==1)
+        assert(math.abs(frozen.Position.y-broken.Position.y)>=31)
+        local y0=frozen.Position.y
+        tick=15
+        combat.drawNotices(tick)
+        assert(frozen.Alpha>0 and frozen.Alpha<1 and frozen.Position.y<y0)
+        tick=22
+        combat.drawNotices(tick)
+        assert(not frozen.Visible and not broken.Visible)
+        combat.record(y).armor=true combat.resolve() renderCombat()
+        assert(find("防御提升").Position.x==y.barX)
+        combat.record(y).armor=true combat.resolve() renderCombat()
+        assert(find("防御提升"))
+        y.hp=0 renderCombat()
+        assert(not find("防御提升"))
+        combat.skipping=true combat.notice(k,"石化","bad") combat.skipping=false
+        combat.drawNotices(tick)
+        assert(not find("石化"))
+        reset({0,0,0,0})
+    end
+    do
         -- 不等待攻速读条，三种能量来源在本步统一判定，已出手普攻只结算一次。
         k.energy=k.cost-.1
         a.energy=a.cost-1
@@ -2553,10 +2772,11 @@ for t=0,47 do
       elapsed=t-math.ceil(turn*2000/actors[id].tempo)
       acting=elapsed<14
     end
+    if actors[id].melee and elapsed<3 then acting=false end
     assert(body.Scale.x==1)
     if acting then
       local k=only(body,"Basic",21)
-      assert(k==(elapsed<3 and 1+2*elapsed or (elapsed<7 and 7+elapsed-3 or 1+math.floor(elapsed*10/7+0.5))))
+      assert(k==(actors[id].melee and elapsed<7 and (1+math.floor((elapsed-3)*2.5)) or elapsed<3 and 1+2*elapsed or (elapsed<7 and 7+elapsed-3 or 1+math.floor(elapsed*10/7+0.5))))
       if id<4 then assert(only(body,"Gear",21)==k) end
       assert(not fx.Visible and only(body,"Trail",21)==k)
     else

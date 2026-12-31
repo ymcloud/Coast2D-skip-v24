@@ -20,7 +20,7 @@ def verify():
         if not f.is_file() or f.is_symlink() or f.stat().st_size!=int(item['bytes']) or digest(f)!=item['sha256']:fail('missing or modified '+name)
         files.add(name.casefold())
         paths.add(rel.casefold())
-    if len(rows)!=4353 or sum(i['restore_as'].startswith('Import/') for i in rows)!=4156:fail('incomplete file index')
+    if len(rows)!=4419 or sum(i['restore_as'].startswith('Import/') for i in rows)!=4222:fail('incomplete file index')
     print('Verified',len(rows),'files',flush=True)
     return rows
 def node():
